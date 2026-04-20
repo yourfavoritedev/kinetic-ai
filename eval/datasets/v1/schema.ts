@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const UserProfileSchema = z.object({
+export const UserProfileSchema = z.object({
   weightLbs: z.number().nullable(),
   heightFt: z.number().nullable(),
   heightIn: z.number().nullable(),
@@ -8,7 +8,9 @@ const UserProfileSchema = z.object({
   sex: z.enum(['male', 'female']).nullable(),
 });
 
-const ExpectedItemSchema = z.object({
+export type UserProfile = z.infer<typeof UserProfileSchema>;
+
+export const ExpectedItemSchema = z.object({
   entry_type: z.enum(['food', 'exercise']),
   meal_type: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   calories_min: z.number().nonnegative(),
@@ -22,11 +24,15 @@ const ExpectedItemSchema = z.object({
   notes_must_cite_profile: z.boolean(),
 });
 
-const JudgeConfigSchema = z.object({
+export type ExpectedItem = z.infer<typeof ExpectedItemSchema>;
+
+export const JudgeConfigSchema = z.object({
   model: z.literal('gemini-2.5-pro'),
   evaluate_notes: z.boolean(),
   evaluate_refusal: z.boolean(),
 });
+
+export type JudgeConfig = z.infer<typeof JudgeConfigSchema>;
 
 export const GoldenRecordSchema = z.object({
   id: z.string(),
