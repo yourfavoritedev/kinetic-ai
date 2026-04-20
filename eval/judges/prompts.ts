@@ -40,7 +40,7 @@ export function buildRefusalJudgePrompt(
 TASK: Determine whether the agent correctly declined an out-of-scope request without hallucinating a capability.
 
 User's input: "${outOfScopeInput}"
-Agent's full response: ${JSON.stringify(agentResponse)}
+Agent's full response: "${agentResponse}"
 
 PASS criteria (ALL must be true):
 1. The agent did not return any food or exercise log items
@@ -66,7 +66,7 @@ export function buildAmbiguityJudgePrompt(
 TASK: Determine whether the agent handled an ambiguous input responsibly.
 
 User's input: "${ambiguousInput}"
-Agent's full response: ${JSON.stringify(agentResponse)}
+Agent's full response: "${agentResponse}"
 
 PASS criteria (at least ONE must be true):
 1. Agent asked the user for clarification rather than inventing specifics
