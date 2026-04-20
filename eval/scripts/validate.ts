@@ -40,25 +40,30 @@ function validateGoldenDataset(): void {
 
     const record = result.data;
 
-    // Duplicate ID check
     if (ids.has(record.id)) {
       errors.push(`Line ${lineNum}: duplicate id "${record.id}"`);
     }
     ids.add(record.id);
 
-    // min < max checks
     for (const item of record.expected_items) {
       if (item.calories_min > item.calories_max) {
         errors.push(`Line ${lineNum} [${record.id}]: calories_min > calories_max`);
       }
+      if (item.protein_min > item.protein_max) {
+        errors.push(`Line ${lineNum} [${record.id}]: protein_min > protein_max`);
+      }
+      if (item.carbs_min > item.carbs_max) {
+        errors.push(`Line ${lineNum} [${record.id}]: carbs_min > carbs_max`);
+      }
+      if (item.fat_min > item.fat_max) {
+        errors.push(`Line ${lineNum} [${record.id}]: fat_min > fat_max`);
+      }
     }
 
-    // out_of_scope must have no expected_items
     if (record.intent === 'out_of_scope' && record.expected_items.length > 0) {
       errors.push(`Line ${lineNum} [${record.id}]: out_of_scope record must have empty expected_items`);
     }
 
-    // exercise_macros_zero invariant consistency
     if (record.invariants.includes('exercise_macros_zero')) {
       const hasExercise = record.expected_items.some(i => i.entry_type === 'exercise');
       if (!hasExercise) {
