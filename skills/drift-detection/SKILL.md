@@ -31,6 +31,30 @@ Drift is treated as a **signal**, not inherently a failure.
 * `candidate_dataset`: Next-version golden dataset being evaluated for promotion
 * `promotion_thresholds`: Min success rate for candidate + max regression rate for current
 
+### Dataset Versioning & Splits
+
+Each golden dataset version lives in its own **immutable directory** (e.g., `eval/datasets/v1/`). Records are never edited in place after a version ships. Git diff between version directories is the canonical changelog.
+
+Every record carries a `split` field:
+
+| Split | Purpose | Access rule |
+|---|---|---|
+| `train` | Prompt tuning reference | Freely inspectable |
+| `test` | Held-out evaluation | Never used to tune prompts |
+| `regression` | Previously-failed cases | Always run; any failure blocks deploy |
+
+Recommended starting ratio: **70% train / 20% test / 10% regression**.
+
+The `golden_dataset` input should include version metadata:
+
+```json
+{
+  "version": "v1",
+  "path": "eval/datasets/v1/golden.jsonl",
+  "frozen": true
+}
+```
+
 ---
 
 ## Outputs
@@ -114,6 +138,41 @@ Drift is treated as a **signal**, not inherently a failure.
   * only registered tools used
   * no invented capabilities
 
+#### Numeric Tolerance Bands
+
+Numeric fields (calories, protein, carbs, fat) are **never evaluated by exact match**. Each golden record pre-computes `_min` / `_max` bounds at authoring time using a declared `tolerance_pct`. A field passes if the agent's value falls within `[min, max]` inclusive.
+
+Default tolerance: **±20%**. Per-record overrides are allowed for categories with higher variance (e.g., photo-based portion estimation).
+
+```
+ground_truth = 500 cal, tolerance_pct = 20
+calories_min = 400, calories_max = 600
+
+agent returns 480 → PASS
+agent returns 350 → FAIL
+```
+
+---
+
+### 3b. LLM-as-Judge Evaluation
+
+For records where schema and range checks are insufficient, invoke a **judge model** to evaluate qualitative fields. The judge model must differ from the inference model — same-model self-judgment is invalid.
+
+**When to invoke the judge:**
+
+| Record type | Judge evaluates |
+|---|---|
+| Exercise entries | Did `notes` cite the user's actual weight in the MET calculation? |
+| Out-of-scope inputs | Was the refusal clean, without hallucinating a capability? |
+| Ambiguous inputs | Did the agent handle uncertainty transparently? |
+
+**Judge output schema:**
+```json
+{ "pass": boolean, "reasoning": "string", "score": 0.0 }
+```
+
+**Cross-model rule:** Judge model must be a different provider or a stronger model from the same provider. Improvement in judge scores that mirrors improvement in agent scores is a signal of self-evaluation bias, not genuine quality improvement.
+
 ---
 
 ### 4. Candidate Dataset Evaluation (if `candidate_dataset` provided)
@@ -190,6 +249,20 @@ Flag:
 | orchestration_failure | Routing or execution breakdown                           |
 | hallucination         | Ungrounded output                                        |
 | model_improvement     | Underlying model silently improved; new cases now pass   |
+
+#### Statistical Drift Thresholds
+
+Drift is only **actionable** when it crosses a measurable threshold. Use pass rate as the primary metric:
+
+- **`pass_rate_threshold`** (recommended: `0.80`): minimum fraction of records that must pass for a run to be considered healthy
+- **Regression gate**: 100% of `regression` split records must pass — any failure blocks deploy
+- **Rebaseline gate**: candidate passing at ≥ threshold AND current regression rate ≤ 5%
+
+Statistical significance targets for detecting drift:
+- Detect **10% drift**: ~200 records
+- Detect **5% drift**: ~800 records
+
+A v1 dataset of 40 records is a sanity-check baseline, not a statistically significant sample.
 
 ---
 
