@@ -13,6 +13,29 @@ import { buildRunReport, writeReport, type RecordResult } from './report.ts';
 
 const GOLDEN_PATH = resolve('eval/datasets/v1/golden.jsonl');
 const PASS_RATE_THRESHOLD = 0.80;
+const INTER_REQUEST_DELAY_MS = 4000;
+const MAX_RETRIES = 5;
+
+function isRetryable(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('503') || msg.includes('429') || msg.includes('Service Unavailable') || msg.includes('quota');
+}
+
+async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
+  let delayMs = 2000;
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (!isRetryable(err) || attempt === MAX_RETRIES) throw err;
+      const jitter = Math.random() * 1000;
+      process.stdout.write(`\n    ↻ ${label} retry ${attempt}/${MAX_RETRIES - 1} (waiting ${((delayMs + jitter) / 1000).toFixed(1)}s)... `);
+      await new Promise(r => setTimeout(r, delayMs + jitter));
+      delayMs *= 2;
+    }
+  }
+  throw new Error('unreachable');
+}
 
 function loadRecords(): GoldenRecord[] {
   const raw = readFileSync(GOLDEN_PATH, 'utf-8');
@@ -58,7 +81,7 @@ async function runRecord(apiKey: string, record: GoldenRecord): Promise<RecordRe
 
   let agentResult: Awaited<ReturnType<typeof estimateCalories>>;
   try {
-    agentResult = await estimateCalories(apiKey, description, profile);
+    agentResult = await withRetry(() => estimateCalories(apiKey, description, profile), record.id);
   } catch (err) {
     return {
       id: record.id,
@@ -82,16 +105,16 @@ async function runRecord(apiKey: string, record: GoldenRecord): Promise<RecordRe
     if (exerciseItem) {
       const weightKg = profile.weightLbs ? lbsToKg(profile.weightLbs) : 70;
       const prompt = buildNotesJudgePrompt(exerciseItem.notes, weightKg, description);
-      judge_result = await callJudge(apiKey, prompt);
+      judge_result = await withRetry(() => callJudge(apiKey, prompt), `${record.id}/judge`);
     }
   } else if (record.judge.evaluate_refusal) {
     const agentResponseStr = JSON.stringify(agentResult, null, 2);
     const prompt = buildRefusalJudgePrompt(agentResponseStr, description);
-    judge_result = await callJudge(apiKey, prompt);
+    judge_result = await withRetry(() => callJudge(apiKey, prompt), `${record.id}/judge`);
   } else if (record.intent === 'ambiguous') {
     const agentResponseStr = JSON.stringify(agentResult, null, 2);
     const prompt = buildAmbiguityJudgePrompt(agentResponseStr, description);
-    judge_result = await callJudge(apiKey, prompt);
+    judge_result = await withRetry(() => callJudge(apiKey, prompt), `${record.id}/judge`);
   }
 
   const invariants_pass = invariant_results.every(r => r.pass);
@@ -158,6 +181,7 @@ async function main(): Promise<void> {
     const label = result.skipped ? 'SKIP' : result.pass ? 'PASS' : 'FAIL';
     console.log(label);
     results.push(result);
+    if (i < records.length - 1) await new Promise(r => setTimeout(r, INTER_REQUEST_DELAY_MS));
   }
 
   const report = buildRunReport(results, PASS_RATE_THRESHOLD);
