@@ -13,10 +13,11 @@ export function checkInvariants(
     switch (invariant) {
       case 'item_count_exact': {
         const pass = items.length === record.expected_items.length;
+        const expected = record.expected_items.length;
         results.push({
           name: invariant,
           pass,
-          message: pass ? undefined : `expected ${record.expected_items.length} items, got ${items.length}`,
+          message: pass ? undefined : `expected ${expected} ${expected === 1 ? 'item' : 'items'}, got ${items.length}`,
         });
         break;
       }
@@ -73,7 +74,16 @@ export function checkRanges(
   for (let i = 0; i < record.expected_items.length; i++) {
     const expected = record.expected_items[i];
     const agent = agentItems[i];
-    if (!agent) break;
+    if (!agent) {
+      // Agent returned fewer items than expected — emit failed results for missing comparisons
+      results.push(
+        { field: `items[${i}].calories`, agent_value: 0, min: expected.calories_min, max: expected.calories_max, pass: false },
+        { field: `items[${i}].protein`, agent_value: 0, min: expected.protein_min, max: expected.protein_max, pass: false },
+        { field: `items[${i}].carbs`, agent_value: 0, min: expected.carbs_min, max: expected.carbs_max, pass: false },
+        { field: `items[${i}].fat`, agent_value: 0, min: expected.fat_min, max: expected.fat_max, pass: false },
+      );
+      continue;
+    }
 
     const fields: Array<{ field: string; value: number; min: number; max: number }> = [
       { field: `items[${i}].calories`, value: agent.calories, min: expected.calories_min, max: expected.calories_max },

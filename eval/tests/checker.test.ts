@@ -69,7 +69,7 @@ describe('checkInvariants', () => {
     const result = makeResult([]);
     const checks = checkInvariants(record, result);
     expect(checks[0].pass).toBe(false);
-    expect(checks[0].message).toContain('expected 1 items, got 0');
+    expect(checks[0].message).toContain('expected 1 item, got 0');
   });
 
   it('passes exercise_macros_zero when exercise item has all-zero macros', () => {
@@ -141,6 +141,46 @@ describe('checkInvariants', () => {
     const checks = checkInvariants(record, result);
     expect(checks[0].pass).toBe(false);
   });
+
+  it('passes no_hallucinated_items when agent item count does not exceed expected', () => {
+    const record = makeRecord({ invariants: ['no_hallucinated_items'] });
+    const result = makeResult([{
+      description: 'banana', calories: 105, protein: 1, carbs: 27, fat: 0,
+      entryType: 'food', mealType: 'snack', quantity: 1, unit: 'medium', notes: '',
+    }]);
+    const checks = checkInvariants(record, result);
+    expect(checks[0].pass).toBe(true);
+  });
+
+  it('fails no_hallucinated_items when agent returns more items than expected', () => {
+    const record = makeRecord({ invariants: ['no_hallucinated_items'] });
+    const result = makeResult([
+      { description: 'banana', calories: 105, protein: 1, carbs: 27, fat: 0, entryType: 'food', mealType: 'snack', quantity: 1, unit: 'medium', notes: '' },
+      { description: 'apple', calories: 80, protein: 0, carbs: 21, fat: 0, entryType: 'food', mealType: 'snack', quantity: 1, unit: 'medium', notes: '' },
+    ]);
+    const checks = checkInvariants(record, result);
+    expect(checks[0].pass).toBe(false);
+  });
+
+  it('passes calories_positive when all items have positive calories', () => {
+    const record = makeRecord({ invariants: ['calories_positive'] });
+    const result = makeResult([{
+      description: 'banana', calories: 105, protein: 1, carbs: 27, fat: 0,
+      entryType: 'food', mealType: 'snack', quantity: 1, unit: 'medium', notes: '',
+    }]);
+    const checks = checkInvariants(record, result);
+    expect(checks[0].pass).toBe(true);
+  });
+
+  it('fails calories_positive when an item has zero or negative calories', () => {
+    const record = makeRecord({ invariants: ['calories_positive'] });
+    const result = makeResult([{
+      description: 'diet coke', calories: 0, protein: 0, carbs: 0, fat: 0,
+      entryType: 'food', mealType: 'snack', quantity: 1, unit: 'can', notes: '',
+    }]);
+    const checks = checkInvariants(record, result);
+    expect(checks[0].pass).toBe(false);
+  });
 });
 
 describe('checkRanges', () => {
@@ -165,10 +205,12 @@ describe('checkRanges', () => {
     expect(calCheck?.pass).toBe(false);
   });
 
-  it('returns empty array when agent returns no items', () => {
+  it('emits failed range results when agent returns fewer items than expected', () => {
     const record = makeRecord();
     const result = makeResult([]);
     const checks = checkRanges(record, result);
-    expect(checks).toHaveLength(0);
+    expect(checks).toHaveLength(4);
+    expect(checks.every(c => !c.pass)).toBe(true);
+    expect(checks[0].field).toBe('items[0].calories');
   });
 });
