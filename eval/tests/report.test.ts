@@ -37,14 +37,18 @@ describe('buildRunReport', () => {
     expect(report.pass_rate).toBeCloseTo(0.6);
   });
 
-  it('marks failed when any regression record fails', () => {
+  it('marks failed when any regression record fails even if pass_rate is above threshold', () => {
     const records = [
       makeRecord({ id: 'reg-001', split: 'regression', pass: false }),
       makeRecord({ id: 'test-002', pass: true }),
+      makeRecord({ id: 'test-003', pass: true }),
+      makeRecord({ id: 'test-004', pass: true }),
+      makeRecord({ id: 'test-005', pass: true }),
     ];
     const report = buildRunReport(records, 0.80);
     expect(report.overall_health).toBe('failed');
     expect(report.regression_gate_met).toBe(false);
+    expect(report.pass_rate).toBeGreaterThanOrEqual(0.80);
   });
 
   it('excludes skipped records from pass_rate', () => {

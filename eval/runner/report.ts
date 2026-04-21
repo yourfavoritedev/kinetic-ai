@@ -1,5 +1,6 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { nanoid } from 'nanoid';
 
 export type InvariantResult = {
   name: string;
@@ -47,7 +48,7 @@ export function buildRunReport(
   records: RecordResult[],
   passRateThreshold: number,
 ): RunReport {
-  const run_id = `run-${Date.now()}`;
+  const run_id = `run-${nanoid(8)}`;
   const timestamp = new Date().toISOString();
   const evaluated = records.filter(r => !r.skipped);
   const passed = evaluated.filter(r => r.pass).length;
@@ -55,8 +56,9 @@ export function buildRunReport(
   const skipped = records.filter(r => r.skipped).length;
   const pass_rate = evaluated.length > 0 ? passed / evaluated.length : 0;
 
-  const regression_records = records.filter(r => r.split === 'regression' && !r.skipped);
-  const regression_gate_met = regression_records.every(r => r.pass);
+  const regression_gate_met = records
+    .filter(r => r.split === 'regression' && !r.skipped)
+    .every(r => r.pass);
 
   const overall_health: RunReport['overall_health'] =
     !regression_gate_met ? 'failed'

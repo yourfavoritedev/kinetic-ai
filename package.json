@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "eval:validate": "tsx eval/scripts/validate.ts",
-    "test:eval": "vitest run eval/tests",
+    "test:eval": "vitest run",
     "eval:run": "tsx eval/runner/index.ts"
   },
   "dependencies": {
