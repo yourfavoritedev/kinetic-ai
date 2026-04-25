@@ -1,10 +1,12 @@
-# Multi-Agent Pipeline Design
+# Multi-Agent Pipeline Design — Intent-Convergent RALPH Loop
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Replace the single `estimateCalories()` call with a multi-agent pipeline that continuously reduces ambiguity, routes to the right worker agents, reviews output quality, and surfaces results inside a persistent chat thread.
 
-**Architecture:** Intent Convergence Agent → Decision State Manager → Orchestrator → Worker Agents (parallel) → Reviewer → Intent Checkpoint → DSM → Continue / Clarify / Reroute / Stop. The DSM is the single source of truth — all agents produce evidence that feeds into it; rule-based logic applies updates. No agent has a private local understanding of intent.
+**Architecture:** Intent Convergence Agent → Decision State Layer → Orchestrator → Worker Agents (parallel) → Reviewer → Intent Checkpoint → Decision State Layer → Approve / Clarify / Reroute / Stop. The Decision State Layer is the single source of truth — all agents produce evidence that feeds into it; rule-based logic applies updates. No agent has a private local understanding of intent.
+
+**Pattern name:** Intent-Convergent RALPH Loop — the system is not only asking "Was the work good?" but also "Was this work still aligned to the user's validated intent?"
 
 **Tech Stack:** Gemini 2.5 Flash (Intent, Orchestrator, Workers), Gemini 2.5 Pro (Reviewer), Google Generative AI SDK, Dexie (IndexedDB), React, TypeScript.
 
@@ -12,11 +14,12 @@
 
 ## 1. Design Principles
 
-- **Agents produce evidence, not decisions.** Each agent returns a structured JSON object. The Decision State Manager applies rule-based logic to update shared state.
+- **Agents produce evidence, not decisions.** Each agent returns a structured JSON object. The Decision State Layer applies rule-based logic to update shared state.
 - **LLM proposes → rules validate → state updates.** No LLM freely rewrites state.
-- **One shared truth.** Every agent reads from the DSM. Drift is prevented because no agent can act on a stale or local version of intent.
-- **Intent is tracked continuously.** The Intent Convergence Agent runs at three checkpoints — before orchestration, after workers, and inside the RALPH loop — not just once at the start.
-- **RALPH loop = quality + intent.** Each retry iteration checks both output quality (Reviewer) and intent alignment (Intent Checkpoint). A technically correct answer to the wrong question is still a failure.
+- **One shared truth.** Every agent reads from the Decision State Layer. Drift is prevented because no agent can act on a stale or local version of intent.
+- **Intent is tracked continuously.** The Intent Convergence Agent runs in three explicit modes — initial discovery, post-worker checkpoint, and review alignment checkpoint — not just once at the start.
+- **Quality + intent loop.** Each RALPH iteration checks both output quality (Reviewer) and intent alignment (Intent Checkpoint). A technically correct answer to the wrong question is still a failure.
+- **Persist before every return.** Decision state is persisted before any early return, not only at pipeline end, so clarification evidence is never lost.
 
 ---
 
@@ -29,15 +32,21 @@
 **Input:**
 ```ts
 {
+  mode: 'initial_discovery' | 'post_worker_checkpoint' | 'review_alignment_checkpoint';
   message: string;
   history: ChatMessage[];
   userProfile: UserProfile;
-  dsm: DecisionState;
-  workerOutput?: AICalorieResult;   // provided at CP2 and CP3
-  reviewEvidence?: ReviewResult;    // provided at CP3
-  attempt?: number;                  // provided at CP3
+  decisionState: DecisionState;
+  workerOutput?: AICalorieResult;   // provided in 'post_worker_checkpoint' and 'review_alignment_checkpoint'
+  reviewEvidence?: ReviewResult;    // provided in 'review_alignment_checkpoint'
+  attempt?: number;                  // provided in 'review_alignment_checkpoint'
 }
 ```
+
+The `mode` field changes the agent's system prompt focus:
+- `'initial_discovery'` — assess intent from scratch, identify missing slots, determine readiness
+- `'post_worker_checkpoint'` — compare worker output against validated intent, detect drift
+- `'review_alignment_checkpoint'` — evaluate whether reviewer evidence warrants approve, retry, or reroute
 
 **Output — IntentDecision:**
 ```ts
@@ -48,15 +57,15 @@
   completeness: number;        // 0–1
   ambiguity_penalty: number;   // 0–1
   missing_slots: string[];
-  next_action: 'continue' | 'clarify' | 'reroute' | 'stop';
+  next_action: NextAction;
   clarifying_question: string | null;
 }
 ```
 
 **Called at three checkpoints:**
-- **CP1** (before orchestration): assesses initial readiness from user message
-- **CP2** (after workers): detects intent drift against worker output
-- **CP3** (inside RALPH loop): evaluates whether reviewer evidence warrants retry, reroute, or approval
+- **CP1** (`initial_discovery`): assesses initial readiness from user message
+- **CP2** (`post_worker_checkpoint`): detects intent drift against worker output
+- **CP3** (`review_alignment_checkpoint`): evaluates whether reviewer evidence warrants retry, reroute, or approval
 
 **Readiness model:**
 ```
@@ -83,10 +92,14 @@ intent_readiness = confidence + completeness − ambiguity_penalty
 **Input:**
 ```ts
 {
-  dsm: DecisionState;
-  history: ChatMessage[];
+  decisionState: DecisionState;
+  allowedSkills: AgentType[];     // extensible registry of available workers
+  allowedTools: string[];         // e.g. ['barcode_lookup', 'food_database']
+  riskPolicy: RiskPolicy;         // thresholds derived from decisionState.risk_level
 }
 ```
+
+The orchestrator acts on validated decision state, not conversation history directly. It reads `decisionState.current_intent`, `decisionState.risk_level`, and `decisionState.decision_readiness` to determine routing. `allowedSkills` prevents it from hallucinating agents that don't exist.
 
 **Output — OrchestrationPlan:**
 ```ts
@@ -98,7 +111,7 @@ intent_readiness = confidence + completeness − ambiguity_penalty
 type AgentType = 'food' | 'exercise';       // extensible
 ```
 
-Reads from DSM to determine which worker(s) the current intent requires. Workers are run in parallel via `Promise.all` when multiple are selected.
+Workers are run in parallel via `Promise.all` when multiple are selected.
 
 ---
 
@@ -127,7 +140,7 @@ Reads from DSM to determine which worker(s) the current intent requires. Workers
 - Food worker produces items with `entryType: 'food'`
 - Exercise worker produces items with `entryType: 'exercise'`
 - Multiple workers run in parallel; results are merged before review
-- `confidence_impact` feeds into DSM to adjust `decision_readiness`
+- `confidence_impact` feeds into Decision State Layer to adjust `decision_readiness`
 
 ---
 
@@ -139,7 +152,7 @@ Reads from DSM to determine which worker(s) the current intent requires. Workers
 ```ts
 {
   result: AICalorieResult;
-  dsm: DecisionState;
+  decisionState: DecisionState;
   userProfile: UserProfile;
 }
 ```
@@ -155,15 +168,15 @@ Reads from DSM to determine which worker(s) the current intent requires. Workers
 }
 ```
 
-Checks: profile data usage, invariants (positive calories, correct entryType), value ranges, intent alignment against DSM's `current_intent`.
+Checks: profile data usage, invariants (positive calories, correct entryType), value ranges, intent alignment against `decisionState.current_intent`.
 
 ---
 
-## 3. Decision State Manager
+## 3. Decision State Layer
 
 **File:** `src/agents/decision-state.ts`
 
-The DSM is a deterministic state store. It is not an LLM. It holds the single shared truth about the current pipeline run and is passed into every agent call.
+The Decision State Layer is a deterministic state store. It is not an LLM. It holds the single shared truth about the current pipeline run and is passed into every agent call. Naming avoids "manager" to make clear there is no autonomous worker here — it is a stateful control layer.
 
 **State object:**
 ```ts
@@ -175,15 +188,24 @@ type DecisionState = {
   risk_level: 'low' | 'medium' | 'high';
   last_user_correction: string | null;
   decision_readiness: number;
-  recommended_next_action: 'continue' | 'clarify' | 'reroute' | 'stop';
+  recommended_next_action: NextAction;
 }
+
+type NextAction =
+  | 'clarify'       // agent needs user input before proceeding
+  | 'orchestrate'   // ready to route to workers
+  | 'execute'       // workers running
+  | 'review'        // workers done, entering RALPH loop
+  | 'reroute'       // re-orchestrate (intent shift) or retry (quality fix)
+  | 'approve'       // reviewer passed, pipeline complete
+  | 'stop';         // max retries hit or unrecoverable state
 ```
 
 **Update pattern — LLM proposes → rules validate → state updates:**
 
 ```
 intentAgent.run() → IntentDecision evidence
-  → dsm.ingest(evidence):
+  → decisionState.ingest(evidence):
       bounds-check confidence to [0, 1]
       if intent_status === 'shifted' AND clarifying_question !== null
         → reset missing_slots, set recommended_next_action: 'clarify'
@@ -193,18 +215,19 @@ intentAgent.run() → IntentDecision evidence
       update current_intent, ambiguity_level, risk_level
 
 workerAgent.run() → WorkerEvidence
-  → dsm.ingest(evidence):
+  → decisionState.ingest(evidence):
       apply confidence_impact (clamped to [0, 1])
       recalculate decision_readiness
+      set recommended_next_action: 'review'
 
 reviewerAgent.run() → ReviewResult
-  → dsm.ingest(evidence):
-      if pass === true → set recommended_next_action: 'continue'
+  → decisionState.ingest(evidence):
+      if pass === true → set recommended_next_action: 'approve'
       if intent_alignment === 'misaligned' → set recommended_next_action: 'reroute'
       if pass === false AND intent_alignment !== 'misaligned' → set recommended_next_action: 'reroute' (quality fix)
 ```
 
-**Lifecycle:** Initialized at session start. Updated after each agent call. Persisted to IndexedDB (`decision_states` table) at pipeline end. One DSM per session.
+**Lifecycle:** Initialized at session start. Updated after each agent call. **Persisted before every return** (including early clarification returns) so no evidence is lost. One decision state per session.
 
 ---
 
@@ -235,44 +258,51 @@ type PipelineResult =
 
 **Flow:**
 ```
-1. Load or init DSM for session
+1. Load or init decisionState for session
 
-2. Intent Convergence Agent (CP1)
-   → evidence → dsm.ingest()
-   → if recommended_next_action !== 'continue' → return clarification
+2. Intent Convergence Agent — mode: 'initial_discovery' (CP1)
+   → evidence → decisionState.ingest()
+   → if recommended_next_action === 'clarify' or 'stop':
+        await persistDecisionState(session.id, decisionState)  // persist before return
+        return { type: 'clarification', message: intentEvidence.clarifying_question }
+   → set recommended_next_action: 'orchestrate'
 
 3. Orchestrator Agent
-   → reads DSM → returns OrchestrationPlan
+   → receives { decisionState, allowedSkills, allowedTools, riskPolicy }
+   → returns OrchestrationPlan
 
 4. Workers (parallel)
-   → Promise.all(plan.agents.map(runWorker))
-   → merge results
-   → dsm.ingest(workerEvidence)
+   → let merged = mergeWorkerResults(await Promise.all(plan.agents.map(runWorker)))
+   → decisionState.ingest(workerEvidence)  // sets recommended_next_action: 'review'
 
-5. Intent Convergence Agent (CP2 — drift detection)
-   → evidence with workerOutput → dsm.ingest()
+5. Intent Convergence Agent — mode: 'post_worker_checkpoint' (CP2)
+   → evidence with workerOutput → decisionState.ingest()
    → two possible shifts:
-      a. Shift requires user input (missing context, ambiguous):
-         → return { type: 'clarification', message: driftEvidence.clarifying_question }
-      b. Shift is internally correctable (wrong agents dispatched, intent clear):
-         → re-run Orchestrator with updated DSM → new plan → re-run workers
-         → continue to RALPH loop with new merged result
+      a. recommended_next_action === 'clarify' (shift needs user input):
+           await persistDecisionState(session.id, decisionState)
+           return { type: 'clarification', message: driftEvidence.clarifying_question }
+      b. recommended_next_action === 'reroute' (self-correctable shift):
+           plan = await orchestratorAgent.run({ decisionState, allowedSkills, allowedTools, riskPolicy })
+           merged = mergeWorkerResults(await Promise.all(plan.agents.map(runWorker)))
+           decisionState.ingest(workerEvidence)
 
-6. RALPH loop (max 3 iterations)
-   a. Reviewer Agent → reviewEvidence → dsm.ingest(reviewEvidence)
-   b. Intent Convergence Agent (CP3) → checkpointEvidence → dsm.ingest(checkpointEvidence)
+6. Intent-Convergent RALPH loop (max 3 iterations)
+   a. Reviewer Agent → reviewEvidence → decisionState.ingest(reviewEvidence)
+   b. Intent Convergence Agent — mode: 'review_alignment_checkpoint' (CP3)
+      → checkpointEvidence → decisionState.ingest(checkpointEvidence)
    c. recommended_next_action:
-      'continue' → break (approved ✓)
-      'reroute' + intent_status === 'shifted':
-         → re-run Orchestrator with updated DSM → new plan → re-run all workers
-         → continue loop with new merged result
-      'reroute' + intent_status !== 'shifted':
-         → retryWorkers(same plan, reviewEvidence.retry_hint)
+      'approve' → break (approved ✓)
+      'reroute' + checkpointEvidence.intent_status === 'shifted':
+         → plan = await orchestratorAgent.run({ decisionState, ... })
+         → merged = mergeWorkerResults(await runAllWorkers(plan))
+         → continue loop
+      'reroute' + checkpointEvidence.intent_status !== 'shifted':
+         → merged = await retryWorkers(plan, reviewEvidence.retry_hint, userProfile)
          → continue loop (quality fix only)
-      'stop' → break (best effort)
+      'stop' → break (best effort after max retries)
 
-7. Persist DSM to IndexedDB
-8. Return { type: 'result', data: merged }
+7. await persistDecisionState(session.id, decisionState)
+8. return { type: 'result', data: merged }
 ```
 
 **Intent shift resolution rule:**
@@ -348,7 +378,7 @@ logs: '++id, date, session_id'   // session_id is new, optional
 **decision_states:**
 ```ts
 { id: string; session_id: string; state: DecisionState; updated_at: number }
-// 1:1 with sessions — one DSM snapshot per session, updated after each pipeline run
+// 1:1 with sessions — one decision state snapshot per session, updated after each pipeline run
 ```
 
 ---
@@ -359,7 +389,7 @@ logs: '++id, date, session_id'   // session_id is new, optional
 src/
 ├── agents/
 │   ├── types.ts              — all shared agent types (IntentDecision, OrchestrationPlan, ReviewResult, DecisionState, PipelineResult, etc.)
-│   ├── decision-state.ts     — DSM: state store + rule-based ingest()
+│   ├── decision-state.ts     — Decision State Layer: state store + rule-based ingest()
 │   ├── pipeline.ts           — pipeline runner: full flow orchestration
 │   ├── intent.ts             — Intent Convergence Agent
 │   ├── orchestrator.ts       — Orchestrator Agent
