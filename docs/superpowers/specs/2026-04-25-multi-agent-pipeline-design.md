@@ -185,9 +185,12 @@ type DecisionState = {
 intentAgent.run() → IntentDecision evidence
   → dsm.ingest(evidence):
       bounds-check confidence to [0, 1]
-      if intent_status === 'shifted' → reset missing_slots, drop to 'clarify'
+      if intent_status === 'shifted' AND clarifying_question !== null
+        → reset missing_slots, set recommended_next_action: 'clarify'
+      if intent_status === 'shifted' AND clarifying_question === null
+        → reset missing_slots, set recommended_next_action: 'reroute'  // self-correct
       recalculate decision_readiness
-      update recommended_next_action
+      update current_intent, ambiguity_level, risk_level
 
 workerAgent.run() → WorkerEvidence
   → dsm.ingest(evidence):
@@ -198,6 +201,7 @@ reviewerAgent.run() → ReviewResult
   → dsm.ingest(evidence):
       if pass === true → set recommended_next_action: 'continue'
       if intent_alignment === 'misaligned' → set recommended_next_action: 'reroute'
+      if pass === false AND intent_alignment !== 'misaligned' → set recommended_next_action: 'reroute' (quality fix)
 ```
 
 **Lifecycle:** Initialized at session start. Updated after each agent call. Persisted to IndexedDB (`decision_states` table) at pipeline end. One DSM per session.
@@ -247,19 +251,40 @@ type PipelineResult =
 
 5. Intent Convergence Agent (CP2 — drift detection)
    → evidence with workerOutput → dsm.ingest()
-   → if recommended_next_action === 'clarify' → return clarification
+   → two possible shifts:
+      a. Shift requires user input (missing context, ambiguous):
+         → return { type: 'clarification', message: driftEvidence.clarifying_question }
+      b. Shift is internally correctable (wrong agents dispatched, intent clear):
+         → re-run Orchestrator with updated DSM → new plan → re-run workers
+         → continue to RALPH loop with new merged result
 
 6. RALPH loop (max 3 iterations)
    a. Reviewer Agent → reviewEvidence → dsm.ingest(reviewEvidence)
    b. Intent Convergence Agent (CP3) → checkpointEvidence → dsm.ingest(checkpointEvidence)
    c. recommended_next_action:
-      'continue' → break (approved)
-      'reroute'  → retryWorkers(plan, retry_hint) → continue loop
-      'stop'     → break (best effort)
+      'continue' → break (approved ✓)
+      'reroute' + intent_status === 'shifted':
+         → re-run Orchestrator with updated DSM → new plan → re-run all workers
+         → continue loop with new merged result
+      'reroute' + intent_status !== 'shifted':
+         → retryWorkers(same plan, reviewEvidence.retry_hint)
+         → continue loop (quality fix only)
+      'stop' → break (best effort)
 
 7. Persist DSM to IndexedDB
 8. Return { type: 'result', data: merged }
 ```
+
+**Intent shift resolution rule:**
+
+An intent shift resolves in one of two ways. The Intent Convergence Agent signals which:
+
+| Scenario | `next_action` | `clarifying_question` | Resolution |
+|----------|--------------|----------------------|------------|
+| Shift detectable internally — wrong agents dispatched but intent is clear from history | `'reroute'` | `null` | Re-orchestrate silently |
+| Shift requires user input — genuinely ambiguous, context missing | `'clarify'` | non-null string | Ask user, pause pipeline |
+
+The pipeline never asks the user if the agent can self-correct. It only surfaces a clarification when the DSM cannot resolve intent from the existing conversation history.
 
 ---
 
