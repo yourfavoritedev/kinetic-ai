@@ -13,8 +13,8 @@ import { buildRunReport, writeReport, type RecordResult } from './report.ts';
 
 const GOLDEN_PATH = resolve('eval/datasets/v1/golden.jsonl');
 const PASS_RATE_THRESHOLD = 0.80;
-const INTER_REQUEST_DELAY_MS = 4000;
-const MAX_RETRIES = 5;
+const INTER_REQUEST_DELAY_MS = 13000;
+const MAX_RETRIES = 3;
 
 function isRetryable(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
@@ -22,7 +22,7 @@ function isRetryable(err: unknown): boolean {
 }
 
 async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
-  let delayMs = 2000;
+  let delayMs = 3000;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
       return await fn();

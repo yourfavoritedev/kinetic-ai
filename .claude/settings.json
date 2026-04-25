@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/chrisngo/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/subagent-driven-development/**)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(/Users/chrisngo/Desktop/calorie-tracker-pwa/node_modules/.bin/tsx --version)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\({'devDependencies': d.get\\('devDependencies', {}\\)}, indent=2\\)\\)\")",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa diff ae74487a7812d30a64dcb276f1b21c973d3c594e..a53f51fdb7133818f77ee24b89a81f7e1286115b --name-only)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa log ae74487a7812d30a64dcb276f1b21c973d3c594e..a53f51fdb7133818f77ee24b89a81f7e1286115b --oneline)",
+      "Bash(npm run *)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa diff 26d3ad0416a8a17b33700594c0873e43e74b54f8..7a546aaacbaad6fe04a80cd6ef1d0dc34ba252a0)",
+      "Bash(xargs -I {} sed -n '{}p' eval/datasets/v1/golden.jsonl)",
+      "Bash(awk '/meal-001/ {print NR; exit}' eval/datasets/v1/golden.jsonl)",
+      "Bash(awk '/exercise-001/ {print NR; exit}' eval/datasets/v1/golden.jsonl)",
+      "Bash(awk '/oos-001/ {print NR; exit}' eval/datasets/v1/golden.jsonl)",
+      "Bash(python3)",
+      "Bash(python3 -c ' *)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa status)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa log --oneline -10)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa show --stat HEAD)",
+      "Bash(git -C /Users/chrisngo/Desktop/calorie-tracker-pwa ls-files eval/ skills/)",
+      "Bash(python3 -c \"import json,sys; r=json.loads\\(sys.stdin.read\\(\\)\\); print\\(json.dumps\\(r, indent=2\\)\\)\")",
+      "Bash(mkdir -p /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills)",
+      "Bash(mv /Users/chrisngo/Desktop/calorie-tracker-pwa/skills /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection)",
+      "Bash(mv /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/drift-detection/SKILL.md /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/SKILL.md)",
+      "Bash(rm -r /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/drift-detection)"
+    ]
+  }
+}
