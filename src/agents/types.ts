@@ -2,6 +2,8 @@ import type { AICalorieResult } from '../lib/gemini.ts';
 
 export type AgentType = 'food' | 'exercise';
 
+export type IntentType = 'food_logging' | 'exercise_logging' | 'mixed_logging' | 'nutrition_question' | 'unknown';
+
 export type NextAction =
   | 'clarify'
   | 'orchestrate'
@@ -12,7 +14,7 @@ export type NextAction =
   | 'stop';
 
 export type DecisionState = {
-  current_intent: string;
+  current_intent: IntentType | '';
   intent_confidence: number;
   missing_slots: string[];
   ambiguity_level: 'low' | 'medium' | 'high';
@@ -24,7 +26,7 @@ export type DecisionState = {
 
 export type IntentDecision = {
   intent_status: 'confirmed' | 'uncertain' | 'shifted' | 'invalid';
-  current_intent: string;
+  current_intent: IntentType;
   confidence: number;
   completeness: number;
   ambiguity_penalty: number;
@@ -33,15 +35,10 @@ export type IntentDecision = {
   clarifying_question: string | null;
 };
 
-export type IntentAgentInput = {
-  mode: 'initial_discovery' | 'post_worker_checkpoint' | 'review_alignment_checkpoint';
-  message: string;
-  history: ChatMessage[];
-  decisionState: DecisionState;
-  workerOutput?: AICalorieResult;
-  reviewEvidence?: ReviewResult;
-  attempt?: number;
-};
+export type IntentAgentInput =
+  | { mode: 'initial_discovery'; message: string; history: ChatMessage[]; decisionState: DecisionState }
+  | { mode: 'post_worker_checkpoint'; message: string; history: ChatMessage[]; decisionState: DecisionState; workerOutput: AICalorieResult }
+  | { mode: 'review_alignment_checkpoint'; message: string; history: ChatMessage[]; decisionState: DecisionState; reviewEvidence: ReviewResult; attempt: number };
 
 export type OrchestrationPlan = {
   agents: AgentType[];
