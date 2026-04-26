@@ -21,7 +21,7 @@ export class DecisionStateLayer {
   }
 
   ingestIntentDecision(evidence: IntentDecision): void {
-    this.state.current_intent = evidence.current_intent;
+    this.state.current_intent = evidence.intent_status === 'invalid' ? '' : evidence.current_intent;
     this.state.intent_confidence = clamp(evidence.confidence);
     this.state.missing_slots = evidence.missing_slots;
     this.state.ambiguity_level =
@@ -33,7 +33,6 @@ export class DecisionStateLayer {
     );
 
     if (evidence.intent_status === 'shifted') {
-      this.state.missing_slots = evidence.missing_slots;
       this.state.recommended_next_action =
         evidence.clarifying_question !== null ? 'clarify' : 'reroute';
     } else if (evidence.missing_slots.length > 0) {
@@ -46,6 +45,7 @@ export class DecisionStateLayer {
   ingestWorkerEvidence(evidences: WorkerEvidence[]): void {
     const totalImpact = evidences.reduce((sum, e) => sum + e.confidence_impact, 0);
     this.state.intent_confidence = clamp(this.state.intent_confidence + totalImpact);
+    // Apply confidence impact to decision readiness as well: poor worker output reduces pipeline readiness
     this.state.decision_readiness = clamp(this.state.decision_readiness + totalImpact);
     this.state.recommended_next_action = 'review';
   }
