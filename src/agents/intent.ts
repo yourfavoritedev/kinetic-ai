@@ -5,13 +5,13 @@ import type { IntentAgentInput, IntentDecision } from './types.ts';
 const INTENT_SCHEMA: Schema = {
   type: SchemaType.OBJECT,
   properties: {
-    intent_status: { type: SchemaType.STRING },
-    current_intent: { type: SchemaType.STRING },
+    intent_status: { type: SchemaType.STRING, format: 'enum', enum: ['confirmed', 'uncertain', 'shifted', 'invalid'] },
+    current_intent: { type: SchemaType.STRING, format: 'enum', enum: ['food_logging', 'exercise_logging', 'mixed_logging', 'nutrition_question', 'unknown'] },
     confidence: { type: SchemaType.NUMBER },
     completeness: { type: SchemaType.NUMBER },
     ambiguity_penalty: { type: SchemaType.NUMBER },
     missing_slots: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
-    next_action: { type: SchemaType.STRING },
+    next_action: { type: SchemaType.STRING, format: 'enum', enum: ['clarify', 'orchestrate', 'execute', 'review', 'reroute', 'approve', 'stop'] },
     clarifying_question: { type: SchemaType.STRING },
   },
   required: ['intent_status', 'current_intent', 'confidence', 'completeness',
@@ -77,17 +77,17 @@ export async function runIntentAgent(
   const modePrompt = MODE_PROMPTS[input.mode];
   const contextParts: string[] = [
     modePrompt,
-    `\nCurrent decision state: ${JSON.stringify(input.decisionState)}`,
-    `\nConversation history: ${JSON.stringify(input.history)}`,
-    `\nLatest user message: ${input.message}`,
+    '\n\n--- DECISION STATE ---\n' + JSON.stringify(input.decisionState),
+    '\n\n--- CONVERSATION HISTORY ---\n' + JSON.stringify(input.history),
+    '\n\n--- LATEST USER MESSAGE ---\n' + input.message,
   ];
 
   if (input.mode === 'post_worker_checkpoint') {
-    contextParts.push(`\nWorker output: ${JSON.stringify(input.workerOutput)}`);
+    contextParts.push('\n\n--- WORKER OUTPUT ---\n' + JSON.stringify(input.workerOutput));
   }
   if (input.mode === 'review_alignment_checkpoint') {
-    contextParts.push(`\nReviewer evidence: ${JSON.stringify(input.reviewEvidence)}`);
-    contextParts.push(`\nAttempt number: ${input.attempt}`);
+    contextParts.push('\n\n--- REVIEWER EVIDENCE ---\n' + JSON.stringify(input.reviewEvidence));
+    contextParts.push('\n\n--- ATTEMPT NUMBER ---\n' + String(input.attempt));
   }
 
   const result = await model.generateContent(contextParts.join(''));

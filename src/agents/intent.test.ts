@@ -61,6 +61,17 @@ describe('runIntentAgent — initial_discovery', () => {
     expect(result.next_action).toBe('clarify');
     expect(result.clarifying_question).toBe('How big was the burger?');
   });
+
+  it('normalizes empty string clarifying_question to null', async () => {
+    mockGeminiText({ ...BASE_DECISION, clarifying_question: '' });
+    const result = await runIntentAgent('key', {
+      mode: 'initial_discovery',
+      message: 'I had a burger',
+      history: [],
+      decisionState: createDecisionState(),
+    });
+    expect(result.clarifying_question).toBeNull();
+  });
 });
 
 describe('runIntentAgent — post_worker_checkpoint', () => {
