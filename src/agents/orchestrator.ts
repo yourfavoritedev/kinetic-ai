@@ -27,7 +27,10 @@ const ORCHESTRATION_SCHEMA: Schema = {
 
 const OrchestrationPlanSchema = z.object({
   agents: z.array(z.enum(['food', 'exercise'])),
-  tasks: z.object({ food: z.string(), exercise: z.string() }),
+  tasks: z.object({
+    food: z.string().nullable().transform(v => v ?? ''),
+    exercise: z.string().nullable().transform(v => v ?? ''),
+  }),
 });
 
 export async function runOrchestratorAgent(

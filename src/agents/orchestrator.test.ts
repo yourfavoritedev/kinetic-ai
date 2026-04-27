@@ -61,4 +61,17 @@ describe('runOrchestratorAgent', () => {
     expect(plan.agents).toContain('food');
     expect(plan.agents).toContain('exercise');
   });
+
+  it('routes nutrition_question to food agent only', async () => {
+    mockGeminiText({ agents: ['food'], tasks: { food: 'Look up nutritional info for the item', exercise: '' } });
+    const ds = { ...createDecisionState(), current_intent: 'nutrition_question' as IntentType };
+    const plan = await runOrchestratorAgent('key', {
+      decisionState: ds,
+      allowedSkills: ['food', 'exercise'],
+      allowedTools: [],
+      riskPolicy: RISK_POLICY,
+    });
+    expect(plan.agents).toEqual(['food']);
+    expect(plan.tasks.food).toBe('Look up nutritional info for the item');
+  });
 });
