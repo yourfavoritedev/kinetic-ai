@@ -132,3 +132,72 @@ describe('runPipeline — RALPH quality retry', () => {
     expect(runFoodWorker).toHaveBeenCalledTimes(2); // initial + retry
   });
 });
+
+describe('runPipeline — CP2 clarification', () => {
+  it('returns clarification when CP2 detects shifted intent requiring user input', async () => {
+    vi.mocked(runIntentAgent)
+      .mockResolvedValueOnce(FOOD_INTENT)   // CP1
+      .mockResolvedValueOnce({              // CP2 — shifted with question
+        ...FOOD_INTENT,
+        intent_status: 'shifted',
+        next_action: 'clarify',
+        clarifying_question: 'Did you mean calories in the food or calories burned?',
+      });
+
+    vi.mocked(runOrchestratorAgent).mockResolvedValue(FOOD_PLAN);
+    vi.mocked(runFoodWorker).mockResolvedValue(FOOD_WORKER_EVIDENCE);
+
+    const result = await runPipeline('I had a burger', MOCK_SESSION, MOCK_API_KEY, {
+      weightLbs: null, heightFt: null, heightIn: null, age: null, sex: null,
+    });
+
+    expect(result.type).toBe('clarification');
+    if (result.type === 'clarification') {
+      expect(result.message).toBe('Did you mean calories in the food or calories burned?');
+    }
+    expect(persistDecisionState).toHaveBeenCalledOnce();
+    expect(runReviewerAgent).not.toHaveBeenCalled();
+  });
+});
+
+describe('runPipeline — RALPH intent-shifted reroute', () => {
+  it('re-orchestrates with new plan when RALPH detects intent shift', async () => {
+    const EXERCISE_PLAN: OrchestrationPlan = {
+      agents: ['exercise'],
+      tasks: { food: '', exercise: 'Calculate run calories' },
+    };
+    const EXERCISE_EVIDENCE: WorkerEvidence = {
+      result: { items: [{ description: '30 min run', calories: 280, protein: 0, carbs: 0, fat: 0,
+        entryType: 'exercise', mealType: 'snack', quantity: 30, unit: 'minutes', notes: '' }] },
+      completed_step: 'exercise_estimate', assumptions: [], confidence_impact: -0.03,
+    };
+
+    vi.mocked(runIntentAgent)
+      .mockResolvedValueOnce(FOOD_INTENT)             // CP1
+      .mockResolvedValueOnce(CHECKPOINT_REVIEW)       // CP2
+      .mockResolvedValueOnce({                        // CP3 attempt 0 — intent shifted
+        ...FOOD_INTENT,
+        intent_status: 'shifted',
+        current_intent: 'exercise_logging',
+        next_action: 'reroute',
+        clarifying_question: null,
+      })
+      .mockResolvedValueOnce(CHECKPOINT_APPROVE);     // CP3 attempt 1 — approve
+
+    vi.mocked(runOrchestratorAgent)
+      .mockResolvedValueOnce(FOOD_PLAN)              // initial orchestration
+      .mockResolvedValueOnce(EXERCISE_PLAN);         // re-orchestration after shift
+
+    vi.mocked(runFoodWorker).mockResolvedValue(FOOD_WORKER_EVIDENCE);
+    vi.mocked(runExerciseWorker).mockResolvedValue(EXERCISE_EVIDENCE);
+    vi.mocked(runReviewerAgent).mockResolvedValue(REVIEW_PASS);
+
+    const result = await runPipeline('I went for a run', MOCK_SESSION, MOCK_API_KEY, {
+      weightLbs: 154, heightFt: 5, heightIn: 8, age: 28, sex: 'female',
+    });
+
+    expect(result.type).toBe('result');
+    expect(runOrchestratorAgent).toHaveBeenCalledTimes(2); // initial + re-orchestrate
+    expect(runExerciseWorker).toHaveBeenCalledOnce();
+  });
+});
