@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loadOrInitDecisionState, persistDecisionState } from './persistence.ts';
+import { loadOrInitDecisionState, persistDecisionState, _resetStoreForTests } from './persistence.ts';
 import { createDecisionState } from './decision-state.ts';
 
 describe('persistence', () => {
-  beforeEach(async () => {
-    // Clear by re-importing fresh state — use a unique sessionId per test
+  beforeEach(() => {
+    _resetStoreForTests();
   });
 
   it('loadOrInitDecisionState returns fresh state for unknown session', async () => {
@@ -34,5 +34,17 @@ describe('persistence', () => {
 
     const s2 = await loadOrInitDecisionState('sess-2');
     expect(s2.current_intent).toBe('');
+  });
+
+  it('persisted state is not affected by mutations after persist', async () => {
+    const state = createDecisionState();
+    state.missing_slots = ['portion_size'];
+    await persistDecisionState('sess-mut', state);
+
+    // Mutate original after persisting
+    state.missing_slots.push('extra_slot');
+
+    const loaded = await loadOrInitDecisionState('sess-mut');
+    expect(loaded.missing_slots).toEqual(['portion_size']); // not affected
   });
 });

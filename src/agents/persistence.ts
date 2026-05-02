@@ -12,5 +12,9 @@ export async function persistDecisionState(
   sessionId: string,
   state: DecisionState,
 ): Promise<void> {
-  store.set(sessionId, { ...state });
+  store.set(sessionId, { ...state, missing_slots: [...state.missing_slots] });
+}
+
+export function _resetStoreForTests(): void {
+  store.clear();
 }
