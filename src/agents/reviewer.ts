@@ -12,8 +12,8 @@ type ReviewerInput = {
 const REVIEWER_SCHEMA: Schema = {
   type: SchemaType.OBJECT,
   properties: {
-    output_quality: { type: SchemaType.STRING, enum: ['good', 'acceptable', 'poor'] },
-    intent_alignment: { type: SchemaType.STRING, enum: ['confirmed', 'partial', 'misaligned'] },
+    output_quality: { type: SchemaType.STRING, format: 'enum', enum: ['good', 'acceptable', 'poor'] },
+    intent_alignment: { type: SchemaType.STRING, format: 'enum', enum: ['confirmed', 'partial', 'misaligned'] },
     pass: { type: SchemaType.BOOLEAN },
     issues: { type: SchemaType.ARRAY, items: { type: SchemaType.STRING } },
     retry_hint: { type: SchemaType.STRING },
@@ -63,8 +63,13 @@ Critical checks:
   const raw = JSON.parse(result.response.text()) as unknown;
   const parsed = ReviewResultSchema.parse(raw);
 
+  const derivedPass =
+    (parsed.output_quality === 'good' || parsed.output_quality === 'acceptable') &&
+    (parsed.intent_alignment === 'confirmed' || parsed.intent_alignment === 'partial');
+
   return {
     ...parsed,
+    pass: derivedPass,
     retry_hint: parsed.retry_hint === '' ? null : parsed.retry_hint,
   };
 }

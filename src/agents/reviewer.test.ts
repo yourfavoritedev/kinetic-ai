@@ -67,4 +67,17 @@ describe('runReviewerAgent', () => {
     expect(review.pass).toBe(false);
     expect(review.intent_alignment).toBe('misaligned');
   });
+
+  it('normalizes empty string retry_hint to null', async () => {
+    mockGeminiText({
+      output_quality: 'good', intent_alignment: 'confirmed',
+      pass: true, issues: [], retry_hint: '',
+    });
+    const review = await runReviewerAgent('key', {
+      result: MOCK_RESULT,
+      decisionState: { ...createDecisionState(), current_intent: 'food_logging' as const },
+      userProfile: { weightLbs: null, heightFt: null, heightIn: null, age: null, sex: null },
+    });
+    expect(review.retry_hint).toBeNull();
+  });
 });
