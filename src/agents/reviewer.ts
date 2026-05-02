@@ -63,6 +63,8 @@ Critical checks:
   const raw = JSON.parse(result.response.text()) as unknown;
   const parsed = ReviewResultSchema.parse(raw);
 
+  // Recompute pass deterministically from enum fields rather than trusting the LLM's
+  // pass value directly — prevents the model from returning pass:true with poor quality.
   const derivedPass =
     (parsed.output_quality === 'good' || parsed.output_quality === 'acceptable') &&
     (parsed.intent_alignment === 'confirmed' || parsed.intent_alignment === 'partial');

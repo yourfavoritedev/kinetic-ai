@@ -131,6 +131,10 @@ export async function runPipeline(
       });
       dsl.ingestReviewResult(reviewEvidence);
 
+      // CP3: intent agent runs AFTER the reviewer and intentionally supersedes the
+      // reviewer's state update. This is the "convergence" in Intent-Convergent RALPH —
+      // quality pass/fail from the reviewer feeds into CP3 as evidence, but the final
+      // recommended_next_action is always set by CP3, not by the reviewer alone.
       const checkpointEvidence = await runIntentAgent(apiKey, {
         mode: 'review_alignment_checkpoint',
         message,
