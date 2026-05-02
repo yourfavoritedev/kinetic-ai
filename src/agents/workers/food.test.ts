@@ -27,7 +27,7 @@ describe('runFoodWorker', () => {
     expect(evidence.result.items).toHaveLength(1);
     expect(evidence.result.items[0]?.entryType).toBe('food');
     expect(evidence.completed_step).toBe('food_estimate');
-    expect(evidence.confidence_impact).toBeLessThanOrEqual(0);
+    expect(evidence.confidence_impact).toBe(-0.05);
   });
 
   it('filters out exercise items from food worker result', async () => {
@@ -43,5 +43,15 @@ describe('runFoodWorker', () => {
       userProfile: { weightLbs: null, heightFt: null, heightIn: null, age: null, sex: null },
     });
     expect(evidence.result.items.every(i => i.entryType === 'food')).toBe(true);
+  });
+
+  it('returns -0.20 confidence_impact when no food items found', async () => {
+    vi.mocked(estimateCalories).mockResolvedValue({ items: [] });
+    const evidence = await runFoodWorker('key', {
+      task: 'Estimate something unknown',
+      userProfile: { weightLbs: null, heightFt: null, heightIn: null, age: null, sex: null },
+    });
+    expect(evidence.result.items).toHaveLength(0);
+    expect(evidence.confidence_impact).toBe(-0.20);
   });
 });
