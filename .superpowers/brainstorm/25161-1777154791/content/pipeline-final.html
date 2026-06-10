@@ -1,0 +1,151 @@
+<h2>Intent-Convergent RALPH Loop — Full Pipeline Runner</h2>
+<p class="subtitle">pipeline.ts — all updates applied</p>
+
+<div style="background:#1e293b;color:#e2e8f0;border-radius:10px;padding:20px;font-family:monospace;font-size:11.5px;line-height:2;overflow-x:auto">
+
+  <span style="color:#94a3b8">// ─────────────────────────────────────────────────────────────────</span><br>
+  <span style="color:#94a3b8">// Types</span><br>
+  <span style="color:#94a3b8">// ─────────────────────────────────────────────────────────────────</span><br>
+  <span style="color:#7dd3fa">type</span> <span style="color:#fbbf24">NextAction</span> =<br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'clarify'</span>      <span style="color:#475569">// needs user input before proceeding</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'orchestrate'</span>  <span style="color:#475569">// ready to route to workers</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'execute'</span>      <span style="color:#475569">// workers running</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'review'</span>       <span style="color:#475569">// workers done, entering RALPH loop</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'reroute'</span>      <span style="color:#475569">// re-orchestrate (intent shift) or retry (quality)</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'approve'</span>      <span style="color:#475569">// reviewer passed, pipeline complete</span><br>
+  &nbsp;&nbsp;| <span style="color:#86efac">'stop'</span>;         <span style="color:#475569">// max retries hit or unrecoverable</span><br><br>
+
+  <span style="color:#7dd3fa">type</span> <span style="color:#fbbf24">Session</span> = { id: <span style="color:#fbbf24">string</span>; messages: <span style="color:#fbbf24">ChatMessage</span>[] };<br><br>
+
+  <span style="color:#7dd3fa">type</span> <span style="color:#fbbf24">PipelineResult</span> =<br>
+  &nbsp;&nbsp;| { type: <span style="color:#86efac">'clarification'</span>; message: <span style="color:#fbbf24">string</span> }<br>
+  &nbsp;&nbsp;| { type: <span style="color:#86efac">'result'</span>; data: <span style="color:#fbbf24">AICalorieResult</span> }<br>
+  &nbsp;&nbsp;| { type: <span style="color:#86efac">'error'</span>; message: <span style="color:#fbbf24">string</span> };<br><br>
+
+  <span style="color:#94a3b8">// ─────────────────────────────────────────────────────────────────</span><br>
+  <span style="color:#94a3b8">// Pipeline Runner — Intent-Convergent RALPH Loop</span><br>
+  <span style="color:#94a3b8">// ─────────────────────────────────────────────────────────────────</span><br>
+  <span style="color:#7dd3fa">async function</span> <span style="color:#86efac">runPipeline</span>(<br>
+  &nbsp;&nbsp;message: <span style="color:#fbbf24">string</span>,<br>
+  &nbsp;&nbsp;session: <span style="color:#fbbf24">Session</span>,<br>
+  &nbsp;&nbsp;apiKey: <span style="color:#fbbf24">string</span>,<br>
+  ): <span style="color:#fbbf24">Promise&lt;PipelineResult&gt;</span> {<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 1. Load or init Decision State Layer ──────────────────────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> decisionState = <span style="color:#7dd3fa">await</span> <span style="color:#86efac">loadOrInitDecisionState</span>(session.id);<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 2. Intent Convergence Agent — initial_discovery (CP1) ─────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> intentEvidence = <span style="color:#7dd3fa">await</span> intentAgent.<span style="color:#86efac">run</span>({<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;mode: <span style="color:#86efac">'initial_discovery'</span>,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;message,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;history: session.messages,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;userProfile,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState: decisionState.state,<br>
+  &nbsp;&nbsp;});<br>
+  &nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(intentEvidence);<br><br>
+
+  &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (decisionState.state.recommended_next_action !== <span style="color:#86efac">'orchestrate'</span>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">await</span> <span style="color:#86efac">persistDecisionState</span>(session.id, decisionState); <span style="color:#475569">// persist before return</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">return</span> { type: <span style="color:#86efac">'clarification'</span>, message: intentEvidence.clarifying_question };<br>
+  &nbsp;&nbsp;}<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 3. Orchestrator ───────────────────────────────────────────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">let</span> plan = <span style="color:#7dd3fa">await</span> orchestratorAgent.<span style="color:#86efac">run</span>({<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState: decisionState.state,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;allowedSkills,   <span style="color:#475569">// registry of available workers</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;allowedTools,    <span style="color:#475569">// e.g. ['barcode_lookup', 'food_database']</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;riskPolicy,      <span style="color:#475569">// derived from decisionState.risk_level</span><br>
+  &nbsp;&nbsp;});<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 4. Workers — run in parallel ──────────────────────────────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">let</span> workerResults = <span style="color:#7dd3fa">await</span> Promise.<span style="color:#86efac">all</span>(<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;plan.agents.<span style="color:#86efac">map</span>(a => <span style="color:#86efac">runWorker</span>(a, plan.tasks[a], userProfile))<br>
+  &nbsp;&nbsp;);<br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">let</span> merged = <span style="color:#86efac">mergeWorkerResults</span>(workerResults); <span style="color:#475569">// let — may be reassigned</span><br>
+  &nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(workerResults.map(r => r.evidence));<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 5. Intent Convergence Agent — post_worker_checkpoint (CP2) ─</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> driftEvidence = <span style="color:#7dd3fa">await</span> intentAgent.<span style="color:#86efac">run</span>({<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;mode: <span style="color:#86efac">'post_worker_checkpoint'</span>,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;message,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;history: session.messages,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;workerOutput: merged,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState: decisionState.state,<br>
+  &nbsp;&nbsp;});<br>
+  &nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(driftEvidence);<br><br>
+
+  &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (driftEvidence.intent_status === <span style="color:#86efac">'shifted'</span>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (driftEvidence.clarifying_question !== <span style="color:#86efac">null</span>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">await</span> <span style="color:#86efac">persistDecisionState</span>(session.id, decisionState); <span style="color:#475569">// persist before return</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">return</span> { type: <span style="color:#86efac">'clarification'</span>, message: driftEvidence.clarifying_question };<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;}<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Self-correctable shift → re-orchestrate silently</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;plan = <span style="color:#7dd3fa">await</span> orchestratorAgent.<span style="color:#86efac">run</span>({ decisionState: decisionState.state, allowedSkills, allowedTools, riskPolicy });<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;workerResults = <span style="color:#7dd3fa">await</span> Promise.<span style="color:#86efac">all</span>(plan.agents.<span style="color:#86efac">map</span>(a => <span style="color:#86efac">runWorker</span>(a, plan.tasks[a], userProfile)));<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#86efac">mergeWorkerResults</span>(workerResults);<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(workerResults.map(r => r.evidence));<br>
+  &nbsp;&nbsp;}<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 6. Intent-Convergent RALPH Loop (max 3) ───────────────────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">for</span> (<span style="color:#7dd3fa">let</span> attempt = 0; attempt &lt; 3; attempt++) {<br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Quality judge</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">const</span> reviewEvidence = <span style="color:#7dd3fa">await</span> reviewerAgent.<span style="color:#86efac">run</span>({<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;result: merged, decisionState: decisionState.state, userProfile,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;});<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(reviewEvidence);<br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Intent alignment judge</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">const</span> checkpointEvidence = <span style="color:#7dd3fa">await</span> intentAgent.<span style="color:#86efac">run</span>({<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;mode: <span style="color:#86efac">'review_alignment_checkpoint'</span>,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;reviewEvidence,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;attempt,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;decisionState: decisionState.state,<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;});<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;decisionState.<span style="color:#86efac">ingest</span>(checkpointEvidence);<br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">const</span> action = decisionState.state.recommended_next_action;<br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'approve'</span>) <span style="color:#7dd3fa">break</span>; <span style="color:#475569">// ✓ approved</span><br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'reroute'</span>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (checkpointEvidence.intent_status === <span style="color:#86efac">'shifted'</span>) {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Intent shifted → full re-orchestration</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;plan = <span style="color:#7dd3fa">await</span> orchestratorAgent.<span style="color:#86efac">run</span>({ decisionState: decisionState.state, allowedSkills, allowedTools, riskPolicy });<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;workerResults = <span style="color:#7dd3fa">await</span> Promise.<span style="color:#86efac">all</span>(plan.agents.<span style="color:#86efac">map</span>(a => <span style="color:#86efac">runWorker</span>(a, plan.tasks[a], userProfile)));<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#86efac">mergeWorkerResults</span>(workerResults);<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;} <span style="color:#7dd3fa">else</span> {<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Quality fix → same agents, better hint</span><br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#7dd3fa">await</span> <span style="color:#86efac">retryWorkers</span>(plan, reviewEvidence.retry_hint, userProfile);<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;}<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">continue</span>;<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;}<br><br>
+
+  &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'stop'</span>) <span style="color:#7dd3fa">break</span>; <span style="color:#475569">// best effort after max retries</span><br>
+  &nbsp;&nbsp;}<br><br>
+
+  &nbsp;&nbsp;<span style="color:#94a3b8">// ── 7. Persist + return ────────────────────────────────────────</span><br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">await</span> <span style="color:#86efac">persistDecisionState</span>(session.id, decisionState);<br>
+  &nbsp;&nbsp;<span style="color:#7dd3fa">return</span> { type: <span style="color:#86efac">'result'</span>, data: merged };<br>
+  }
+
+</div>
+
+<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;font-size:12px">
+  <div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:8px 12px;flex:1;min-width:160px">
+    <div style="font-weight:600;color:#92400e;margin-bottom:3px">Decision State Layer</div>
+    Renamed from DSM — not a manager, a stateful control layer. All agents read from it; only <code>ingest()</code> writes to it via rules.
+  </div>
+  <div style="background:#ede9fe;border:1px solid #8b5cf6;border-radius:6px;padding:8px 12px;flex:1;min-width:160px">
+    <div style="font-weight:600;color:#5b21b6;margin-bottom:3px">Intent Agent Modes</div>
+    Same agent, three explicit modes: <code>initial_discovery</code>, <code>post_worker_checkpoint</code>, <code>review_alignment_checkpoint</code>.
+  </div>
+  <div style="background:#ecfdf5;border:1px solid #10b981;border-radius:6px;padding:8px 12px;flex:1;min-width:160px">
+    <div style="font-weight:600;color:#065f46;margin-bottom:3px">Persist before every return</div>
+    <code>persistDecisionState()</code> called before any early clarification exit — evidence is never lost.
+  </div>
+  <div style="background:#f0f9ff;border:1px solid #7dd3fc;border-radius:6px;padding:8px 12px;flex:1;min-width:160px">
+    <div style="font-weight:600;color:#0369a1;margin-bottom:3px">Two reroute kinds</div>
+    Intent shifted → full re-orchestration. Quality failure → same agents with <code>retry_hint</code>. Distinct paths, same action label.
+  </div>
+</div>

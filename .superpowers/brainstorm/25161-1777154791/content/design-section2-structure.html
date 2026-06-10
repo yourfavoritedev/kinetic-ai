@@ -1,0 +1,108 @@
+<h2>Design — Section 2: File Structure & Session Storage</h2>
+<p class="subtitle">Where everything lives and how sessions are persisted</p>
+
+<div style="display:flex;gap:20px;align-items:flex-start;font-size:12px">
+
+  <!-- File structure -->
+  <div style="flex:1.2">
+    <div style="font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">File Structure</div>
+
+    <div style="background:#1e293b;color:#e2e8f0;border-radius:10px;padding:16px;font-family:monospace;font-size:11px;line-height:2">
+      <div style="color:#94a3b8">src/</div>
+      <div style="color:#fbbf24;padding-left:16px">├── agents/</div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── types.ts</span> <span style="color:#475569">— all shared agent types</span></div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── decision-state.ts</span> <span style="color:#475569">— DSM store + rule updater</span></div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── pipeline.ts</span> <span style="color:#475569">— pipeline runner (full flow)</span></div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── intent.ts</span> <span style="color:#475569">— Intent Convergence Agent</span></div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── orchestrator.ts</span> <span style="color:#475569">— Orchestrator Agent</span></div>
+      <div style="padding-left:32px"><span style="color:#86efac">├── reviewer.ts</span> <span style="color:#475569">— Reviewer Agent (Pro)</span></div>
+      <div style="padding-left:32px"><span style="color:#fbbf24">└── workers/</span></div>
+      <div style="padding-left:48px"><span style="color:#86efac">├── food.ts</span> <span style="color:#475569">— Food Worker Agent</span></div>
+      <div style="padding-left:48px"><span style="color:#86efac">└── exercise.ts</span> <span style="color:#475569">— Exercise Worker Agent</span></div>
+
+      <div style="color:#fbbf24;padding-left:16px;margin-top:4px">├── features/ai/</div>
+      <div style="padding-left:32px"><span style="color:#7dd3fa">├── AILogPage.tsx</span> <span style="color:#475569">— refactored: renders ChatThread</span></div>
+      <div style="padding-left:32px"><span style="color:#7dd3fa">├── ChatThread.tsx</span> <span style="color:#475569">— message thread component</span></div>
+      <div style="padding-left:32px"><span style="color:#7dd3fa">├── ChatInput.tsx</span> <span style="color:#475569">— input bar + send button</span></div>
+      <div style="padding-left:32px"><span style="color:#7dd3fa">├── ResultCard.tsx</span> <span style="color:#475569">— editable result as agent message</span></div>
+      <div style="padding-left:32px"><span style="color:#7dd3fa">└── SessionList.tsx</span> <span style="color:#475569">— previous sessions history</span></div>
+
+      <div style="color:#fbbf24;padding-left:16px;margin-top:4px">└── lib/</div>
+      <div style="padding-left:32px"><span style="color:#f9a8d4">└── db.ts</span> <span style="color:#475569">— extended with 3 new tables</span></div>
+    </div>
+
+    <!-- Migration note -->
+    <div style="margin-top:10px;background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:12px;font-size:11px;line-height:1.7">
+      <div style="font-weight:600;color:#92400e;margin-bottom:4px">Migration: src/lib/gemini.ts</div>
+      <code>estimateCalories()</code> is kept as-is. Workers in <code>agents/workers/</code> replace it as the call site from <code>AILogPage</code>. The existing eval harness continues to call <code>estimateCalories()</code> directly — no eval changes needed.
+    </div>
+  </div>
+
+  <!-- Session storage -->
+  <div style="flex:1">
+    <div style="font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">IndexedDB Schema (Dexie)</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+
+      <!-- sessions table -->
+      <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+        <div style="background:#f3f4f6;padding:7px 12px;font-weight:600;font-size:11px;color:#374151;display:flex;justify-content:space-between">
+          <span>sessions</span><span style="color:#6b7280;font-weight:400">new table</span>
+        </div>
+        <div style="padding:8px 12px;font-family:monospace;font-size:11px;line-height:1.8;color:#374151">
+          id: string <span style="color:#9ca3af">// auto nanoid</span><br>
+          created_at: number<br>
+          updated_at: number<br>
+          title: string <span style="color:#9ca3af">// first user message, truncated</span>
+        </div>
+      </div>
+
+      <!-- messages table -->
+      <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+        <div style="background:#f3f4f6;padding:7px 12px;font-weight:600;font-size:11px;color:#374151;display:flex;justify-content:space-between">
+          <span>messages</span><span style="color:#6b7280;font-weight:400">new table</span>
+        </div>
+        <div style="padding:8px 12px;font-family:monospace;font-size:11px;line-height:1.8;color:#374151">
+          id: string<br>
+          session_id: string <span style="color:#9ca3af">// FK → sessions</span><br>
+          role: 'user' | 'agent'<br>
+          content: TextContent | ResultCardContent<br>
+          timestamp: number
+        </div>
+      </div>
+
+      <!-- decision_states table -->
+      <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+        <div style="background:#f3f4f6;padding:7px 12px;font-weight:600;font-size:11px;color:#374151;display:flex;justify-content:space-between">
+          <span>decision_states</span><span style="color:#6b7280;font-weight:400">new table</span>
+        </div>
+        <div style="padding:8px 12px;font-family:monospace;font-size:11px;line-height:1.8;color:#374151">
+          id: string<br>
+          session_id: string <span style="color:#9ca3af">// FK → sessions, 1:1</span><br>
+          state: DecisionState <span style="color:#9ca3af">// full DSM object</span><br>
+          updated_at: number
+        </div>
+      </div>
+
+      <!-- logs table (existing, extended) -->
+      <div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">
+        <div style="background:#fef9c3;padding:7px 12px;font-weight:600;font-size:11px;color:#374151;display:flex;justify-content:space-between">
+          <span>logs</span><span style="color:#92400e;font-weight:400">existing — add column</span>
+        </div>
+        <div style="padding:8px 12px;font-family:monospace;font-size:11px;line-height:1.8;color:#374151">
+          ...existing fields...<br>
+          <span style="color:#10b981">session_id?: string</span> <span style="color:#9ca3af">// links entry to session</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Session UX note -->
+    <div style="margin-top:10px;background:#f0f9ff;border:1px solid #7dd3fc;border-radius:8px;padding:12px;font-size:11px;line-height:1.7">
+      <div style="font-weight:600;color:#0369a1;margin-bottom:4px">Session lifecycle</div>
+      New session created when user opens /log. Persists until user taps "New chat." Previous sessions accessible via SessionList — shows session title (first message) + date. DSM state stored per session so reviewing old sessions shows confidence history.
+    </div>
+
+  </div>
+
+</div>

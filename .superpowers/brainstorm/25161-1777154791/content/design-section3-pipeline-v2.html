@@ -1,0 +1,110 @@
+<h2>Pipeline Runner — Updated</h2>
+<p class="subtitle">Intent shift resolves two ways: self-correct (re-orchestrate) or ask user (clarify)</p>
+
+<div style="display:flex;gap:20px;align-items:flex-start;font-size:12px">
+
+  <div style="flex:1.4">
+    <div style="background:#1e293b;color:#e2e8f0;border-radius:10px;padding:16px;font-family:monospace;font-size:11px;line-height:2;overflow-x:auto">
+
+      <span style="color:#94a3b8">// 1–4: same as before (CP1, orchestrate, workers)</span><br><br>
+
+      <span style="color:#94a3b8">// 5. CP2 — drift detection (UPDATED)</span><br>
+      <span style="color:#7dd3fa">const</span> driftEvidence = <span style="color:#7dd3fa">await</span> intentAgent.run(<br>
+      &nbsp;&nbsp;{ message, history: session.messages, workerOutput: merged, dsm }<br>
+      );<br>
+      dsm.ingest(driftEvidence);<br><br>
+
+      <span style="color:#7dd3fa">if</span> (driftEvidence.intent_status === <span style="color:#86efac">'shifted'</span>) {<br>
+      &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (driftEvidence.clarifying_question !== <span style="color:#86efac">null</span>) {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Shift needs user input → ask</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">return</span> { type: <span style="color:#86efac">'clarification'</span>, message: driftEvidence.clarifying_question };<br>
+      &nbsp;&nbsp;} <span style="color:#7dd3fa">else</span> {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Shift is self-correctable → re-orchestrate silently</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;plan = <span style="color:#7dd3fa">await</span> orchestratorAgent.run({ dsm });<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#7dd3fa">await</span> runAllWorkers(plan, userProfile);<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;dsm.ingest(workerEvidence);<br>
+      &nbsp;&nbsp;}<br>
+      }<br><br>
+
+      <span style="color:#94a3b8">// 6. RALPH loop — reviewer + intent checkpoint (UPDATED)</span><br>
+      <span style="color:#7dd3fa">for</span> (<span style="color:#7dd3fa">let</span> attempt = 0; attempt &lt; 3; attempt++) {<br>
+      &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> reviewEvidence = <span style="color:#7dd3fa">await</span> reviewerAgent.run({ result: merged, dsm });<br>
+      &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> checkpointEvidence = <span style="color:#7dd3fa">await</span> intentAgent.run(<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;{ reviewEvidence, attempt, dsm }<br>
+      &nbsp;&nbsp;);<br>
+      &nbsp;&nbsp;dsm.ingest(reviewEvidence);<br>
+      &nbsp;&nbsp;dsm.ingest(checkpointEvidence);<br><br>
+
+      &nbsp;&nbsp;<span style="color:#7dd3fa">const</span> action = dsm.state.recommended_next_action;<br>
+      &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'continue'</span>) <span style="color:#7dd3fa">break</span>; <span style="color:#94a3b8">// approved ✓</span><br><br>
+
+      &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'reroute'</span>) {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (checkpointEvidence.intent_status === <span style="color:#86efac">'shifted'</span>) {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Intent shifted → re-orchestrate with updated DSM</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;plan = <span style="color:#7dd3fa">await</span> orchestratorAgent.run({ dsm });<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#7dd3fa">await</span> runAllWorkers(plan, userProfile);<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;} <span style="color:#7dd3fa">else</span> {<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#94a3b8">// Quality failure → same agents, better hint</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merged = <span style="color:#7dd3fa">await</span> retryWorkers(plan, reviewEvidence.retry_hint, userProfile);<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;}<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7dd3fa">continue</span>;<br>
+      &nbsp;&nbsp;}<br><br>
+
+      &nbsp;&nbsp;<span style="color:#7dd3fa">if</span> (action === <span style="color:#86efac">'stop'</span>) <span style="color:#7dd3fa">break</span>; <span style="color:#94a3b8">// best effort</span><br>
+      }<br><br>
+
+      <span style="color:#94a3b8">// 7–8: persist DSM, return result</span>
+    </div>
+  </div>
+
+  <!-- Decision table -->
+  <div style="flex:0.7;display:flex;flex-direction:column;gap:10px">
+
+    <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px">
+      <div style="font-weight:700;margin-bottom:10px">Intent Shift Resolution</div>
+
+      <div style="background:#fef3c7;border-radius:6px;padding:10px;margin-bottom:8px;font-size:11px">
+        <div style="font-weight:600;color:#92400e;margin-bottom:4px">CP2 — after workers</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="background:#fff;border-radius:4px;padding:5px 8px">
+            <strong>shifted + clarifying_question set</strong><br>
+            → ask user, pause pipeline
+          </div>
+          <div style="background:#fff;border-radius:4px;padding:5px 8px">
+            <strong>shifted + clarifying_question null</strong><br>
+            → re-orchestrate silently
+          </div>
+          <div style="background:#fff;border-radius:4px;padding:5px 8px">
+            <strong>not shifted</strong><br>
+            → continue to RALPH loop
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#ede9fe;border-radius:6px;padding:10px;font-size:11px">
+        <div style="font-weight:600;color:#5b21b6;margin-bottom:4px">RALPH reroute — two kinds</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="background:#fff;border-radius:4px;padding:5px 8px">
+            <strong>intent_status === 'shifted'</strong><br>
+            → re-orchestrate + new workers
+          </div>
+          <div style="background:#fff;border-radius:4px;padding:5px 8px">
+            <strong>intent_status !== 'shifted'</strong><br>
+            → same agents + retry_hint
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px;font-size:11px;line-height:1.7">
+      <div style="font-weight:600;color:#166534;margin-bottom:4px">Key rule</div>
+      The pipeline never asks the user if it can self-correct. A clarification is only returned when the DSM cannot resolve intent from existing conversation history.
+    </div>
+
+    <div style="background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:12px;font-size:11px;line-height:1.7">
+      <div style="font-weight:600;color:#92400e;margin-bottom:4px">Why this matters</div>
+      Without this distinction, every drift triggers a user question — even when the agent already has enough information to fix itself. That creates unnecessary friction and degrades the chat experience.
+    </div>
+
+  </div>
+</div>

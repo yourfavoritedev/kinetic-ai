@@ -1,0 +1,140 @@
+<h2>Design — Section 1: Agent Contracts</h2>
+<p class="subtitle">Each agent owns a distinct I/O contract. No shared state, no bleed-through.</p>
+
+<div style="display:flex;flex-direction:column;gap:14px;font-size:13px">
+
+  <!-- Intent Convergence Agent -->
+  <div style="background:#fff;border:2px solid #f59e0b;border-radius:10px;overflow:hidden">
+    <div style="background:#fef3c7;padding:10px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div><strong>1. Intent Convergence Agent</strong> <span style="font-size:11px;color:#92400e;background:#fde68a;border-radius:4px;padding:2px 7px;margin-left:6px">Flash · fast</span></div>
+      <div style="font-size:11px;color:#92400e">src/agents/intent.ts</div>
+    </div>
+    <div style="padding:12px 16px;display:flex;gap:16px">
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">INPUT</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          message: string<br>
+          history: ChatMessage[]<br>
+          userProfile: UserProfile
+        </div>
+      </div>
+      <div style="flex:1.4">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">OUTPUT — IntentReadiness</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          confidence: number <span style="color:#9ca3af">// 0–1</span><br>
+          completeness: number <span style="color:#9ca3af">// 0–1</span><br>
+          ambiguity_penalty: number <span style="color:#9ca3af">// 0–1</span><br>
+          readiness: number <span style="color:#9ca3af">// composite score</span><br>
+          risk_tier: 'low'|'medium'|'high'<br>
+          missing_slots: string[] <span style="color:#9ca3af">// e.g. ['portion_size']</span><br>
+          clarification?: string <span style="color:#9ca3af">// if not ready</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Orchestrator Agent -->
+  <div style="background:#fff;border:2px solid #8b5cf6;border-radius:10px;overflow:hidden">
+    <div style="background:#ede9fe;padding:10px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div><strong>2. Orchestrator Agent</strong> <span style="font-size:11px;color:#5b21b6;background:#ddd6fe;border-radius:4px;padding:2px 7px;margin-left:6px">Flash · fast</span></div>
+      <div style="font-size:11px;color:#5b21b6">src/agents/orchestrator.ts</div>
+    </div>
+    <div style="padding:12px 16px;display:flex;gap:16px">
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">INPUT</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          intent: IntentReadiness<br>
+          history: ChatMessage[]
+        </div>
+      </div>
+      <div style="flex:1.4">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">OUTPUT — OrchestrationPlan</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          agents: AgentType[] <span style="color:#9ca3af">// ['food','exercise']</span><br>
+          tasks: Record&lt;AgentType, string&gt; <span style="color:#9ca3af">// per-agent prompt</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Worker Agents -->
+  <div style="background:#fff;border:2px solid #06b6d4;border-radius:10px;overflow:hidden">
+    <div style="background:#ecfeff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div><strong>3. Worker Agents</strong> <span style="font-size:11px;color:#0e7490;background:#cffafe;border-radius:4px;padding:2px 7px;margin-left:6px">Flash · fast · run in parallel</span></div>
+      <div style="font-size:11px;color:#0e7490">src/agents/workers/food.ts · exercise.ts</div>
+    </div>
+    <div style="padding:12px 16px;display:flex;gap:16px">
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">INPUT</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          task: string <span style="color:#9ca3af">// from orchestrator</span><br>
+          userProfile: UserProfile
+        </div>
+      </div>
+      <div style="flex:1.4">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">OUTPUT</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          AICalorieResult <span style="color:#9ca3af">// existing type, unchanged</span><br>
+          <span style="color:#9ca3af">// food worker → entryType: 'food'</span><br>
+          <span style="color:#9ca3af">// exercise worker → entryType: 'exercise'</span>
+        </div>
+      </div>
+    </div>
+    <div style="padding:0 16px 12px;font-size:11px;color:#6b7280">
+      Workers run in <strong>parallel</strong> via Promise.all when multiple are selected. Results are merged before review.
+    </div>
+  </div>
+
+  <!-- Reviewer Agent -->
+  <div style="background:#fff;border:2px solid #10b981;border-radius:10px;overflow:hidden">
+    <div style="background:#ecfdf5;padding:10px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div><strong>4. Reviewer Agent</strong> <span style="font-size:11px;color:#065f46;background:#a7f3d0;border-radius:4px;padding:2px 7px;margin-left:6px">Pro · LLM-as-judge</span></div>
+      <div style="font-size:11px;color:#065f46">src/agents/reviewer.ts</div>
+    </div>
+    <div style="padding:12px 16px;display:flex;gap:16px">
+      <div style="flex:1">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">INPUT</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          result: AICalorieResult<br>
+          intent: IntentReadiness<br>
+          userProfile: UserProfile
+        </div>
+      </div>
+      <div style="flex:1.4">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;margin-bottom:4px">OUTPUT — ReviewResult</div>
+        <div style="font-family:monospace;font-size:11px;background:#f9fafb;border-radius:6px;padding:8px;line-height:1.7">
+          pass: boolean<br>
+          issues: string[] <span style="color:#9ca3af">// specific failures</span><br>
+          retry_hint?: string <span style="color:#9ca3af">// guidance for worker retry</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkpoints (pure functions) -->
+  <div style="background:#fff;border:2px dashed #f59e0b;border-radius:10px;overflow:hidden">
+    <div style="background:#fefce8;padding:10px 16px;display:flex;justify-content:space-between;align-items:center">
+      <div><strong>Intent Checkpoints</strong> <span style="font-size:11px;color:#92400e;background:#fde68a;border-radius:4px;padding:2px 7px;margin-left:6px">pure functions · no LLM call</span></div>
+      <div style="font-size:11px;color:#92400e">src/agents/checkpoints.ts</div>
+    </div>
+    <div style="padding:12px 16px;display:flex;gap:10px;font-size:12px">
+      <div style="flex:1;background:#f9fafb;border-radius:6px;padding:8px">
+        <div style="font-weight:600;margin-bottom:4px">CP1 — before orchestration</div>
+        readiness &lt; tier threshold → clarify<br>missing_slots.length &gt; 0 → block<br>risk_tier === 'high' → confirm
+      </div>
+      <div style="flex:1;background:#f9fafb;border-radius:6px;padding:8px">
+        <div style="font-weight:600;margin-bottom:4px">CP2 — after workers</div>
+        compare result entryTypes vs intent<br>drift detected → ask clarifying Q
+      </div>
+      <div style="flex:1;background:#f9fafb;border-radius:6px;padding:8px">
+        <div style="font-weight:600;margin-bottom:4px">CP3 — RALPH loop</div>
+        pass → done<br>fail + attempts &lt; 3 → retry with hint<br>fail + attempts === 3 → best effort
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div style="margin-top:16px;padding:12px 16px;background:#f0f9ff;border:1px solid #7dd3fc;border-radius:8px;font-size:13px">
+  Does this section look right? Two things to confirm: (1) the <strong>checkpoints as pure functions</strong> with no LLM call, and (2) workers running <strong>in parallel</strong> via Promise.all when both food and exercise are needed.
+</div>

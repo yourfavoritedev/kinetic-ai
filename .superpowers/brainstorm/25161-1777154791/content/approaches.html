@@ -1,0 +1,56 @@
+<h2>Three Implementation Approaches</h2>
+<p class="subtitle">How should we architect the agent pipeline? Click to select.</p>
+
+<div class="options">
+
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Thin Wrapper over Existing Code</h3>
+      <p>Keep <code>estimateCalories()</code> as the worker. Add an intent layer and orchestration wrapper around it — minimal rewrite, incremental migration.</p>
+      <div class="pros-cons" style="margin-top:10px">
+        <div class="pros"><h4>Pros</h4><ul><li>Fastest to ship</li><li>Less rework of working code</li><li>Easy rollback</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Workers don't have truly separate concerns</li><li>Harder to tune food vs exercise agents independently</li><li>Intent agent and worker share model config</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Full Agent Rewrite — Distinct Modules ⭐ Recommended</h3>
+      <p>Each agent is its own module with its own system prompt, model config, and I/O contract. Clean separation from the start.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;font-size:12px">
+        <span style="background:#f59e0b20;border:1px solid #f59e0b;border-radius:4px;padding:2px 8px">Intent Convergence Agent → IntentReadiness</span>
+        <span style="background:#8b5cf620;border:1px solid #8b5cf6;border-radius:4px;padding:2px 8px">Orchestrator → AgentType[]</span>
+        <span style="background:#06b6d420;border:1px solid #06b6d4;border-radius:4px;padding:2px 8px">Food Worker → AICalorieResult</span>
+        <span style="background:#06b6d420;border:1px solid #06b6d4;border-radius:4px;padding:2px 8px">Exercise Worker → AICalorieResult</span>
+        <span style="background:#10b98120;border:1px solid #10b981;border-radius:4px;padding:2px 8px">Reviewer → ReviewResult</span>
+      </div>
+      <div class="pros-cons" style="margin-top:6px">
+        <div class="pros"><h4>Pros</h4><ul><li>Matches architecture doc exactly</li><li>Each agent tunable independently</li><li>Easy to add new workers</li><li>Clean I/O contracts for testing</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>More API calls per turn</li><li>More to build upfront</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>State Machine with Agent Nodes</h3>
+      <p>Model the pipeline as an explicit state machine. Each state is an agent call. Transitions handle retries, rerouting, and the RALPH loop.</p>
+      <div style="font-size:12px;font-family:monospace;background:#f9fafb;border-radius:6px;padding:8px;margin:8px 0;color:#374151">
+        INTENT_CHECK → ORCHESTRATE → WORKING → REVIEWING → DONE | RETRY | REROUTE
+      </div>
+      <div class="pros-cons" style="margin-top:6px">
+        <div class="pros"><h4>Pros</h4><ul><li>Explicit, fully debuggable</li><li>Easy to add new states/transitions</li><li>Retry/reroute logic lives in one place</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>More infrastructure upfront</li><li>Overkill for current scope — RALPH loop can be a simple while loop</li><li>Premature abstraction risk</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div style="margin-top:16px;padding:12px 16px;background:#f0f9ff;border:1px solid #7dd3fc;border-radius:8px;font-size:13px">
+  <strong>My recommendation:</strong> <strong>B</strong> — full agent rewrite with distinct modules. It matches the architecture doc, gives clean I/O contracts for the eval harness to test, and makes adding future worker agents trivial. The extra API calls are a worthwhile trade for proper separation. C is compelling but the state machine overhead isn't justified yet — it can always be extracted later if the pipeline grows complex.
+</div>

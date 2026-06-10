@@ -1,0 +1,95 @@
+<h2>Multi-Agent Pipeline with Intent Checkpoints</h2>
+<p class="subtitle">Checkpoints guard each stage transition — reroute, clarify, or proceed</p>
+
+<div style="display:flex;gap:24px;align-items:flex-start">
+
+  <!-- Pipeline diagram -->
+  <div style="flex:1.2;min-width:0">
+    <div style="font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px">Pipeline Flow</div>
+    <div style="text-align:center;font-size:13px;font-family:monospace;line-height:1">
+
+      <!-- User -->
+      <div style="background:#3b82f620;border:1px solid #3b82f6;border-radius:8px;padding:10px 20px;display:inline-block">💬 User Message</div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Intent Convergence -->
+      <div style="background:#f59e0b20;border:2px solid #f59e0b;border-radius:8px;padding:10px 18px;display:inline-block">
+        <strong>Intent Convergence Agent</strong><br>
+        <span style="font-size:11px;color:#6b7280">readiness = confidence + completeness − ambiguity</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Checkpoint 1 -->
+      <div style="background:#fef3c720;border:2px dashed #f59e0b;border-radius:8px;padding:8px 18px;display:inline-block">
+        <span style="font-size:11px;font-weight:700;color:#92400e">🔍 INTENT CHECKPOINT 1</span><br>
+        <span style="font-size:11px;color:#6b7280">readiness &lt; threshold → ask clarifying question<br>required slots missing → block<br>high risk → require confirmation</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓ ready</div>
+
+      <!-- Orchestrator -->
+      <div style="background:#8b5cf620;border:2px solid #8b5cf6;border-radius:8px;padding:10px 18px;display:inline-block">
+        <strong>Orchestrator Agent</strong><br>
+        <span style="font-size:11px;color:#6b7280">maps intent → worker agent(s)</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Workers -->
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <div style="background:#06b6d420;border:2px solid #06b6d4;border-radius:8px;padding:8px 12px;font-size:12px"><strong>🍔 Food Agent</strong><br><span style="color:#6b7280;font-size:11px">Flash · fast</span></div>
+        <div style="background:#06b6d420;border:2px solid #06b6d4;border-radius:8px;padding:8px 12px;font-size:12px"><strong>🏃 Exercise Agent</strong><br><span style="color:#6b7280;font-size:11px">Flash · fast</span></div>
+        <div style="border:1px dashed #9ca3af;border-radius:8px;padding:8px 12px;font-size:12px;color:#9ca3af">+ future agents</div>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Checkpoint 2 -->
+      <div style="background:#fef3c720;border:2px dashed #f59e0b;border-radius:8px;padding:8px 18px;display:inline-block">
+        <span style="font-size:11px;font-weight:700;color:#92400e">🔍 INTENT CHECKPOINT 2</span><br>
+        <span style="font-size:11px;color:#6b7280">did user intent drift mid-task?<br>are we still solving the right problem?</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Reviewer -->
+      <div style="background:#10b98120;border:2px solid #10b981;border-radius:8px;padding:10px 18px;display:inline-block">
+        <strong>Reviewer Agent (LLM-as-Judge)</strong><br>
+        <span style="font-size:11px;color:#6b7280">Pro model · validates worker output quality<br>checks profile usage, invariants, ranges</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓</div>
+
+      <!-- Checkpoint 3 / RALPH loop -->
+      <div style="background:#fef3c720;border:2px dashed #f59e0b;border-radius:8px;padding:8px 18px;display:inline-block">
+        <span style="font-size:11px;font-weight:700;color:#92400e">🔍 INTENT CHECKPOINT 3 (RALPH loop)</span><br>
+        <span style="font-size:11px;color:#6b7280">approved → exit<br>rejected → retry worker (max 3×)<br>drift detected → reroute to Orchestrator</span>
+      </div>
+      <div style="color:#6b7280;margin:6px 0;font-size:18px">↓ approved</div>
+
+      <!-- Result -->
+      <div style="background:#3b82f620;border:1px solid #3b82f6;border-radius:8px;padding:10px 20px;display:inline-block">✅ AICalorieResult → displayed in thread</div>
+
+    </div>
+  </div>
+
+  <!-- Legend / notes -->
+  <div style="flex:0.8;min-width:200px">
+    <div style="font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px">Checkpoint Logic</div>
+
+    <div style="background:#f9fafb;border-radius:8px;padding:14px;font-size:12px;line-height:1.7;margin-bottom:12px">
+      <div style="font-weight:600;margin-bottom:6px;color:#374151">intent_readiness =</div>
+      <div style="font-family:monospace;background:#fff;border:1px solid #e5e7eb;border-radius:4px;padding:8px;font-size:11px">
+        confidence_score<br>+ completeness_score<br>− ambiguity_penalty
+      </div>
+    </div>
+
+    <div style="background:#f9fafb;border-radius:8px;padding:14px;font-size:12px;line-height:1.7;margin-bottom:12px">
+      <div style="font-weight:600;margin-bottom:6px;color:#374151">Risk Tiers</div>
+      <div>🟢 Low (0.55–0.65) — proceed, flag assumptions</div>
+      <div>🟡 Medium (0.70–0.80) — confirm key inputs</div>
+      <div>🔴 High (0.85–0.90+) — require confirmation</div>
+    </div>
+
+    <div style="background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:14px;font-size:12px;line-height:1.7">
+      <div style="font-weight:600;margin-bottom:4px;color:#92400e">UX: Message Thread</div>
+      Clarification questions appear as follow-up messages inline — no modal, no separate page. Input area evolves into a full message thread.
+    </div>
+  </div>
+
+</div>

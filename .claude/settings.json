@@ -24,7 +24,9 @@
       "Bash(mkdir -p /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills)",
       "Bash(mv /Users/chrisngo/Desktop/calorie-tracker-pwa/skills /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection)",
       "Bash(mv /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/drift-detection/SKILL.md /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/SKILL.md)",
-      "Bash(rm -r /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/drift-detection)"
+      "Bash(rm -r /Users/chrisngo/Desktop/calorie-tracker-pwa/.claude/skills/drift-detection/drift-detection)",
+      "Read(//Users/chrisngo/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/**)",
+      "Bash(/Users/chrisngo/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/scripts/start-server.sh --project-dir /Users/chrisngo/Desktop/calorie-tracker-pwa)"
     ]
   }
 }

@@ -1,0 +1,51 @@
+<h2>Current vs. Proposed Architecture</h2>
+<p class="subtitle">Understanding what we're replacing and why</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">Current (Single-Call)</div>
+    <div class="mockup-body" style="font-family:monospace;font-size:13px;line-height:2">
+      <div style="text-align:center;padding:12px 0">
+        <div style="background:#3b82f620;border:1px solid #3b82f6;border-radius:8px;padding:10px 16px;display:inline-block">User Input</div>
+        <div style="color:#6b7280;margin:6px 0">↓</div>
+        <div style="background:#8b5cf620;border:1px solid #8b5cf6;border-radius:8px;padding:10px 16px;display:inline-block">estimateCalories()</div>
+        <div style="color:#6b7280;margin:6px 0">↓ single LLM call</div>
+        <div style="background:#10b98120;border:1px solid #10b981;border-radius:8px;padding:10px 16px;display:inline-block">AICalorieResult</div>
+      </div>
+      <div style="margin-top:16px;padding:10px;background:#f9fafb;border-radius:6px;font-size:12px;color:#6b7280">
+        ⚠ No ambiguity check<br>
+        ⚠ No missing-info detection<br>
+        ⚠ No clarification loop<br>
+        ⚠ No quality review<br>
+        ⚠ No intent routing
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">Proposed (Multi-Agent Pipeline)</div>
+    <div class="mockup-body" style="font-family:monospace;font-size:13px;line-height:1.8">
+      <div style="text-align:center;padding:8px 0">
+        <div style="background:#3b82f620;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;display:inline-block">User Input</div>
+        <div style="color:#6b7280;margin:4px 0">↓</div>
+        <div style="background:#f59e0b20;border:2px solid #f59e0b;border-radius:8px;padding:8px 14px;display:inline-block"><strong>Intent Convergence Agent</strong><br><span style="font-size:11px;color:#6b7280">readiness score · clarify if needed</span></div>
+        <div style="color:#6b7280;margin:4px 0">↓ if ready</div>
+        <div style="background:#8b5cf620;border:2px solid #8b5cf6;border-radius:8px;padding:8px 14px;display:inline-block"><strong>Orchestrator Agent</strong><br><span style="font-size:11px;color:#6b7280">routes to correct worker(s)</span></div>
+        <div style="color:#6b7280;margin:4px 0">↓</div>
+        <div style="display:flex;gap:8px;justify-content:center">
+          <div style="background:#06b6d420;border:1px solid #06b6d4;border-radius:8px;padding:6px 10px;font-size:12px"><strong>Food Agent</strong></div>
+          <div style="background:#06b6d420;border:1px solid #06b6d4;border-radius:8px;padding:6px 10px;font-size:12px"><strong>Exercise Agent</strong></div>
+          <div style="border:1px dashed #9ca3af;border-radius:8px;padding:6px 10px;font-size:12px;color:#9ca3af">+ more</div>
+        </div>
+        <div style="color:#6b7280;margin:4px 0">↓</div>
+        <div style="background:#10b98120;border:2px solid #10b981;border-radius:8px;padding:8px 14px;display:inline-block"><strong>Reviewer Agent</strong><br><span style="font-size:11px;color:#6b7280">LLM-as-judge · retry up to 3×</span></div>
+        <div style="color:#6b7280;margin:4px 0">↓ approved</div>
+        <div style="background:#3b82f620;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;display:inline-block">AICalorieResult</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:20px;padding:14px 18px;background:#fefce8;border:1px solid #fbbf24;border-radius:8px;font-size:13px">
+  <strong>Key question for this session:</strong> When the Intent Convergence Agent needs a clarification (e.g., "How big was the burger?"), how should that appear inline in the UI?
+</div>

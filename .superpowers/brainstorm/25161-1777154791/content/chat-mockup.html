@@ -1,0 +1,152 @@
+<h2>Log Page → Chat Experience</h2>
+<p class="subtitle">Full message thread — clarifications, results, and edits all inline</p>
+
+<div style="display:flex;gap:20px;align-items:flex-start">
+
+  <!-- Chat mockup -->
+  <div style="flex:1.1;min-width:0">
+    <div class="mockup">
+      <div class="mockup-header" style="display:flex;align-items:center;gap:8px">
+        <span>📓</span> Calorie Log — April 25
+      </div>
+      <div class="mockup-body" style="padding:0;overflow:hidden">
+
+        <!-- Thread -->
+        <div style="padding:16px;display:flex;flex-direction:column;gap:12px;max-height:520px;overflow-y:auto;background:#f9fafb">
+
+          <!-- User message -->
+          <div style="display:flex;justify-content:flex-end">
+            <div style="background:#3b82f6;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:75%;font-size:13px">
+              I had a hamburger for lunch
+            </div>
+          </div>
+
+          <!-- Agent clarification 1 -->
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <div style="width:28px;height:28px;background:#8b5cf6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">🤖</div>
+            <div style="background:#fff;border:1px solid #e5e7eb;border-radius:4px 16px 16px 16px;padding:10px 14px;max-width:75%;font-size:13px;color:#374151">
+              Was it homemade or from a restaurant? If from a restaurant, which one?
+            </div>
+          </div>
+
+          <!-- User reply -->
+          <div style="display:flex;justify-content:flex-end">
+            <div style="background:#3b82f6;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:75%;font-size:13px">
+              McDonald's Quarter Pounder
+            </div>
+          </div>
+
+          <!-- Agent clarification 2 -->
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <div style="width:28px;height:28px;background:#8b5cf6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">🤖</div>
+            <div style="background:#fff;border:1px solid #e5e7eb;border-radius:4px 16px 16px 16px;padding:10px 14px;max-width:75%;font-size:13px;color:#374151">
+              Did you have any sides or drinks with that?
+            </div>
+          </div>
+
+          <!-- User reply -->
+          <div style="display:flex;justify-content:flex-end">
+            <div style="background:#3b82f6;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 14px;max-width:75%;font-size:13px">
+              Large fries and a Coke Zero
+            </div>
+          </div>
+
+          <!-- Agent thinking indicator -->
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <div style="width:28px;height:28px;background:#8b5cf6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">🤖</div>
+            <div style="background:#fff;border:1px solid #e5e7eb;border-radius:4px 16px 16px 16px;padding:10px 14px;font-size:13px;color:#9ca3af">
+              <span style="display:inline-flex;gap:4px;align-items:center">
+                <span style="width:6px;height:6px;background:#9ca3af;border-radius:50%;animation:none;opacity:.4"></span>
+                <span style="width:6px;height:6px;background:#9ca3af;border-radius:50%;opacity:.7"></span>
+                <span style="width:6px;height:6px;background:#9ca3af;border-radius:50%"></span>
+                Estimating...
+              </span>
+            </div>
+          </div>
+
+          <!-- Result card message -->
+          <div style="display:flex;gap:8px;align-items:flex-start">
+            <div style="width:28px;height:28px;background:#8b5cf6;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0">🤖</div>
+            <div style="background:#fff;border:1px solid #e5e7eb;border-radius:4px 16px 16px 16px;padding:12px 16px;max-width:88%;font-size:13px;color:#374151">
+              <div style="font-weight:600;margin-bottom:10px;color:#111827">Here's what I found — edit anything before saving:</div>
+
+              <!-- Result items -->
+              <div style="display:flex;flex-direction:column;gap:6px">
+
+                <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+                  <div>
+                    <div style="font-weight:500;font-size:12px">🍔 Quarter Pounder with Cheese</div>
+                    <div style="font-size:11px;color:#6b7280">P: 30g · C: 42g · F: 27g</div>
+                  </div>
+                  <div style="font-weight:700;color:#111827;font-size:14px">520 kcal</div>
+                </div>
+
+                <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+                  <div>
+                    <div style="font-weight:500;font-size:12px">🍟 Large Fries</div>
+                    <div style="font-size:11px;color:#6b7280">P: 6g · C: 66g · F: 22g</div>
+                  </div>
+                  <div style="font-weight:700;color:#111827;font-size:14px">490 kcal</div>
+                </div>
+
+                <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center">
+                  <div>
+                    <div style="font-weight:500;font-size:12px">🥤 Coke Zero (Large)</div>
+                    <div style="font-size:11px;color:#6b7280">P: 0g · C: 0g · F: 0g</div>
+                  </div>
+                  <div style="font-weight:700;color:#111827;font-size:14px">0 kcal</div>
+                </div>
+
+              </div>
+
+              <!-- Total + actions -->
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center">
+                <div style="font-size:12px;color:#6b7280">Total: <strong style="color:#111827">1,010 kcal</strong></div>
+                <div style="display:flex;gap:6px">
+                  <button class="mock-button" style="font-size:11px;padding:5px 12px;background:#f3f4f6;color:#374151;border:1px solid #e5e7eb">Edit</button>
+                  <button class="mock-button" style="font-size:11px;padding:5px 12px;background:#111827;color:#fff;border:none">Save to Log</button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Input bar -->
+        <div style="padding:12px 16px;border-top:1px solid #e5e7eb;background:#fff;display:flex;gap:8px;align-items:flex-end">
+          <div style="flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:20px;padding:10px 14px;font-size:13px;color:#9ca3af;min-height:40px">
+            Log food, exercise, or ask a question...
+          </div>
+          <button class="mock-button" style="background:#3b82f6;color:#fff;border-radius:50%;width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;border:none;flex-shrink:0;font-size:16px">↑</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div style="flex:0.7;min-width:180px">
+    <div style="font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px">Design Notes</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:12px">
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px">
+        <div style="font-weight:600;color:#166534;margin-bottom:4px">✓ Clarifications</div>
+        Agent asks one high-leverage question at a time — not five at once.
+      </div>
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px">
+        <div style="font-weight:600;color:#166534;margin-bottom:4px">✓ Result card in thread</div>
+        Results appear as an agent message — editable before saving. No separate panel.
+      </div>
+      <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px">
+        <div style="font-weight:600;color:#166534;margin-bottom:4px">✓ Single input bar</div>
+        Works for new log entries, replies to clarifications, and follow-up corrections.
+      </div>
+      <div style="background:#fef9c3;border:1px solid #fbbf24;border-radius:8px;padding:12px">
+        <div style="font-weight:600;color:#92400e;margin-bottom:4px">Open question</div>
+        Is each session a new thread, or does the thread persist across the whole day's log?
+      </div>
+    </div>
+  </div>
+
+</div>
